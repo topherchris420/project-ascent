@@ -296,6 +296,31 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
     filters.minBaths = Number(baths);
   });
 
+  // Consume whole calendar dates before their year can be mistaken for a year-only search.
+  const exactDateBounds: { since: string | null; until: string | null }[] = [];
+  take(
+    /\b(before|after|on|in|during|since|through)\s+(20\d{2}-\d{2}-\d{2})\b/,
+    ([whole = '', relation, value = '']) => {
+      const ms = Date.parse(value + 'T00:00:00Z');
+      if (!Number.isFinite(ms) || isoDay(ms) !== value) {
+        ignored.push({ term: whole.trim(), reason: 'Use a valid calendar date in YYYY-MM-DD format.' });
+        return;
+      }
+      exactDateBounds.push({
+        since:
+          relation === 'before' || relation === 'through' ? null : relation === 'after' ? isoDay(ms + DAY_MS) : value,
+        until:
+          relation === 'after' || relation === 'since' ? null : relation === 'before' ? isoDay(ms - DAY_MS) : value,
+      });
+    },
+  );
+  take(/\b20\d{2}-\d{2}-\d{2}\b/, ([whole = '']) => {
+    ignored.push({
+      term: whole.trim(),
+      reason: 'Say “on”, “before” or “after” with this date so Ascent knows how to use it.',
+    });
+  });
+
   // Years before prices and ZIP codes, so "2023 to 2024" is a date range. A list of years is read as one span.
   take(
     new RegExp(
@@ -409,6 +434,10 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
       if (filters.since === null || since > filters.since) filters.since = since;
     }
   });
+  for (const { since, until } of exactDateBounds) {
+    if (since !== null && (filters.since === null || since > filters.since)) filters.since = since;
+    if (until !== null && (filters.until === null || until < filters.until)) filters.until = until;
+  }
   // A year on its own ("2024 sales in 20011") is that calendar year.
   take(new RegExp(String.raw`(?<![$\d.,])\b(${YEAR})\b(?!\s*(?:k|m|mm|thousand|million)\b)`), ([, year = '']) => {
     // A second year cannot be applied; leaving it in the text reports it as not recognized.

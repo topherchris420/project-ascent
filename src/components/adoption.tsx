@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -64,13 +64,23 @@ export function AccessView({ workspace, user, onWorkspace }: Props) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [sources, setSources] = useState<{ state: string; label: string; url: string }[]>([]);
+  const submitted = useRef(false);
   useEffect(() => {
+    let active = true;
     api<{ verification: LicenseVerification; sources: typeof sources }>('/api/verification')
       .then(d => {
-        setVerification(d.verification);
+        if (!active) return;
+        // A read started on mount can finish after a successful submission. It still carries the source list,
+        // but its credential status must not replace the authoritative response to the user's submission.
+        if (!submitted.current) setVerification(d.verification);
         setSources(d.sources);
       })
-      .catch(e => setError(e.message));
+      .catch(e => {
+        if (active && !submitted.current) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
   return (
     <>
@@ -131,6 +141,7 @@ export function AccessView({ workspace, user, onWorkspace }: Props) {
               setError('');
               try {
                 const d = await api<{ verification: LicenseVerification }>('/api/verification', f);
+                submitted.current = true;
                 setVerification(d.verification);
                 const w = await api<{ workspace: Workspace }>('/api/workspace');
                 onWorkspace(w.workspace);

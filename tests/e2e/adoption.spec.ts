@@ -44,6 +44,15 @@ test('onboarding acceptance: useful CMA in under two minutes with pending profes
   await expect(page.getByRole('combobox', { name: 'Market region' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Practice on the labeled fixture' }).click();
   await expect(page.getByRole('combobox', { name: 'Market region' })).toHaveValue('dmv');
+  const staleRead = Promise.withResolvers<void>();
+  const releaseRead = Promise.withResolvers<void>();
+  await page.route('**/api/verification', async route => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const response = await route.fetch();
+    staleRead.resolve();
+    await releaseRead.promise;
+    await route.fulfill({ response });
+  });
   await page.getByRole('button', { name: 'WORKSPACE TOOLS' }).click();
   await page
     .getByRole('navigation', { name: 'Main navigation' })
@@ -51,7 +60,15 @@ test('onboarding acceptance: useful CMA in under two minutes with pending profes
     .click();
   await page.getByLabel('Legal name on license').fill('Taylor Explorer');
   await page.getByLabel('License number', { exact: true }).fill('SYNTHETIC-REVIEW-ONLY');
-  await page.getByRole('button', { name: 'Submit for asynchronous review' }).click();
+  try {
+    await staleRead.promise;
+    await page.getByRole('button', { name: 'Submit for asynchronous review' }).click();
+    await expect(page.getByText('Credential status: pending')).toBeVisible();
+  } finally {
+    releaseRead.resolve();
+  }
+  // Source links are populated by the initial GET. Check pending again after the delayed response has applied.
+  await expect(page.getByRole('link', { name: 'Virginia DPOR License Lookup', exact: true })).toBeVisible();
   await expect(page.getByText('Credential status: pending')).toBeVisible();
   await page
     .getByRole('navigation', { name: 'Main navigation' })

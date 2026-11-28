@@ -283,3 +283,28 @@ test('known out-of-area requests do not silently widen to DC and Maryland', () =
   assert.deepEqual(parse('houses in 20002 under $500k').filters.zips, ['20002']);
   assert.equal(parse('houses in DC under $500k').filters.maxPrice, 500_000);
 });
+
+test('whole ISO dates apply the requested day without guessing a calendar year', () => {
+  const all = [sale({ soldOn: '2026-09-23' }, 1), sale({ soldOn: '2026-09-24' }, 2), sale({ soldOn: '2026-09-25' }, 3)];
+  for (const [relation, id] of [
+    ['before', 's-1'],
+    ['after', 's-3'],
+    ['on', 's-2'],
+    ['in', 's-2'],
+  ]) {
+    const result = parse(`DC houses sold ${relation} 2026-09-24`);
+    assert.deepEqual(result.ignored, []);
+    assert.deepEqual(
+      summarizeSales(all, result.filters, LATEST).rows.map(row => row.saleId),
+      [id],
+    );
+  }
+  const invalid = parse('DC houses before 2026-02-30');
+  assert.equal(invalid.filters.since, null);
+  assert.equal(invalid.filters.until, null);
+  assert.match(invalid.ignored[0]?.term ?? '', /2026-02-30/);
+  const ambiguous = parse('DC houses 2026-09-24');
+  assert.equal(ambiguous.filters.since, null);
+  assert.equal(ambiguous.filters.until, null);
+  assert.match(ambiguous.ignored[0]?.term ?? '', /2026-09-24/);
+});
