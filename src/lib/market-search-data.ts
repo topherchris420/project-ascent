@@ -143,7 +143,7 @@ export function searchRecordedSales(query: string, sort: SortOrder = 'newest') {
   if (latest !== overall) parsed.readBack = describeFilters(parsed.filters, latest);
   const window = salesWindow(parsed.filters, latest);
   for (const market of parsed.filters.markets)
-    if (window.since < firstSale[market])
+    if (window.since === null || window.since < firstSale[market])
       parsed.notes.push(
         `${salesMarketLabels[market]} in Ascent’s records start ${longDay(firstSale[market])}; there are no earlier sales to show.`,
       );

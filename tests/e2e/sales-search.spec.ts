@@ -52,3 +52,21 @@ test('on a desktop the sales stay a six-column table under their headings', asyn
   });
   await accessible(page);
 });
+
+test('sales search is explicit about dates, coverage and partial answers', async ({ page }) => {
+  await page.goto('/sales?' + new URLSearchParams({ q: 'houses in Arlington, VA under $700k' }));
+  await expect(page.getByText(/Virginia is outside this sales snapshot/)).toBeVisible();
+  await expect(page.getByText(/No covered sales can be searched/)).toBeVisible();
+  await expect(salesTable(page)).toHaveCount(0);
+
+  const search = page.getByRole('searchbox', { name: 'Describe the sales you want to see' });
+  await search.fill('DC houses sold before 2025');
+  await search.press('Enter');
+  await expect(page.getByText('Sold through Dec 31, 2024, using all earlier records available')).toBeVisible();
+  await expect(salesTable(page).getByRole('row').nth(1).getByRole('cell').first()).toHaveText(/2024/);
+
+  await search.fill('DC houses with a garage');
+  await search.press('Enter');
+  await expect(page.getByText('These results only reflect the filters listed above.')).toBeVisible();
+  await expect(page.getByText(/Sale records do not record parking or garages/)).toBeVisible();
+});
