@@ -235,3 +235,76 @@ test('place words: "d.c.", "pg" and price adjectives are understood or reported'
   assert.ok(parse('cheap houses in dc').ignored.some(item => item.term === 'cheap or expensive'));
   assert.deepEqual(parse('listed and available condos in dc').ignored, []);
 });
+
+test('before and after a calendar year exclude that year without substituting the default window', () => {
+  const all = [
+    sale({ soldOn: '2023-04-01' }, 1),
+    sale({ soldOn: '2024-12-31' }, 2),
+    sale({ soldOn: '2025-01-01' }, 3),
+    sale({ soldOn: '2025-12-31' }, 4),
+    sale({ soldOn: '2026-01-01' }, 5),
+  ];
+  const before = parse('DC houses sold before 2025');
+  const after = parse('DC houses sold after 2025');
+  assert.deepEqual(salesWindow(before.filters, LATEST), { since: null, until: '2024-12-31' });
+  assert.deepEqual(salesWindow(after.filters, LATEST), { since: '2026-01-01', until: LATEST });
+  assert.deepEqual(before.ignored, []);
+  assert.deepEqual(after.ignored, []);
+  assert.ok(before.readBack.some(line => line.includes('through Dec 31, 2024')));
+  assert.deepEqual(
+    summarizeSales(all, before.filters, LATEST).rows.map(row => row.saleId),
+    ['s-2', 's-1'],
+  );
+  assert.deepEqual(
+    summarizeSales(all, after.filters, LATEST).rows.map(row => row.saleId),
+    ['s-5'],
+  );
+  assert.deepEqual(salesWindow(parse('DC sales after 2023 and before 2026').filters, LATEST), {
+    since: '2024-01-01',
+    until: '2025-12-31',
+  });
+});
+
+test('known out-of-area requests do not silently widen to DC and Maryland', () => {
+  for (const query of [
+    'houses in Arlington, VA under $700k',
+    'Fairfax houses',
+    'houses in 22201',
+    'sales in ZIP code: 10001',
+  ]) {
+    const parsed = parse(query);
+    assert.deepEqual(parsed.filters.markets, [], query);
+    assert.equal(summarizeSales([sale({}, 1)], parsed.filters, LATEST).count, 0);
+    assert.ok(parsed.notes.some(note => note.includes('ZIP')) || parsed.ignored.some(item => item.term === 'Virginia'));
+  }
+  const mixed = parse('houses in DC or Arlington, Virginia');
+  assert.deepEqual(mixed.filters.markets, ['dc']);
+  assert.ok(mixed.ignored.some(item => item.term === 'Virginia'));
+  assert.deepEqual(parse('houses in 20002 under $500k').filters.zips, ['20002']);
+  assert.equal(parse('houses in DC under $500k').filters.maxPrice, 500_000);
+});
+
+test('whole ISO dates apply the requested day without guessing a calendar year', () => {
+  const all = [sale({ soldOn: '2026-09-23' }, 1), sale({ soldOn: '2026-09-24' }, 2), sale({ soldOn: '2026-09-25' }, 3)];
+  for (const [relation, id] of [
+    ['before', 's-1'],
+    ['after', 's-3'],
+    ['on', 's-2'],
+    ['in', 's-2'],
+  ]) {
+    const result = parse(`DC houses sold ${relation} 2026-09-24`);
+    assert.deepEqual(result.ignored, []);
+    assert.deepEqual(
+      summarizeSales(all, result.filters, LATEST).rows.map(row => row.saleId),
+      [id],
+    );
+  }
+  const invalid = parse('DC houses before 2026-02-30');
+  assert.equal(invalid.filters.since, null);
+  assert.equal(invalid.filters.until, null);
+  assert.match(invalid.ignored[0]?.term ?? '', /2026-02-30/);
+  const ambiguous = parse('DC houses 2026-09-24');
+  assert.equal(ambiguous.filters.since, null);
+  assert.equal(ambiguous.filters.until, null);
+  assert.match(ambiguous.ignored[0]?.term ?? '', /2026-09-24/);
+});

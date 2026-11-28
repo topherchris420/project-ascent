@@ -175,6 +175,9 @@ export default async function SalesSearchPage({
               {result.parsed.ignored.length > 0 && (
                 <div className="sales-ignored">
                   <h3>Not searched</h3>
+                  {summary.count > 0 && (
+                    <p className="sales-note">These results only reflect the filters listed above.</p>
+                  )}
                   <ul>
                     {result.parsed.ignored.map(item => (
                       <li key={item.term}>
@@ -200,7 +203,9 @@ export default async function SalesSearchPage({
                   <dt>Recorded sales</dt>
                   <dd>{summary.count.toLocaleString('en-US')}</dd>
                   <dd className="sales-tile-note">
-                    {day(summary.window.since)} – {day(summary.window.until)}
+                    {summary.window.since
+                      ? `${day(summary.window.since)} – ${day(summary.window.until)}`
+                      : `Available records through ${day(summary.window.until)}`}
                   </dd>
                 </div>
                 <div>
@@ -231,8 +236,9 @@ export default async function SalesSearchPage({
               </dl>
               {summary.count === 0 && (
                 <p className="sales-empty">
-                  No recorded sales match. Widen the price, drop a filter or try a longer window, such as “in the last 2
-                  years”.
+                  {result.parsed.filters.markets.length === 0
+                    ? 'No covered sales can be searched with these filters. Check the coverage notes above or try an example search.'
+                    : 'No recorded sales match. Widen the price, drop a filter or try a longer window, such as “in the last 2 years”.'}
                 </p>
               )}
             </section>

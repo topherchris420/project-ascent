@@ -110,7 +110,7 @@ test('county programs follow their own posted rules and amounts', () => {
   );
   const pathway = find(pg, 'pg-pathway');
   assert.equal(pathway.checks[1].outcome, 'meets');
-  assert.equal(pathway.verdict, 'ask', 'the purchase-price cap is unconfirmed, so it stays a question');
+  assert.equal(pathway.verdict, 'worth-checking', 'the entered price is within both published limits');
   assert.match(find(pg, 'pg-workforce').amount!, /\$50,000/);
   const cheaper = screenPrograms(profile({ area: 'prince-georges', price: 150_000 }));
   assert.match(find(cheaper, 'pg-workforce').amount!, /\$37,500/, '25% of the price when that is less');
@@ -159,4 +159,21 @@ test('screener failure guards', () => {
     'mc-mpdu',
   );
   assert.equal(mpdu.verdict, 'does-not-fit');
+});
+
+test('Prince George’s checks use the FY27 primary sources without assuming the type of home', () => {
+  const screen = (price: number | null, householdIncome = 199_300) =>
+    screenPrograms(profile({ area: 'prince-georges', householdSize: 4, householdIncome, price }));
+  const priceCheck = (price: number | null) => find(screen(price), 'pg-pathway').checks[3].outcome;
+  assert.equal(priceCheck(null), 'unknown');
+  assert.equal(priceCheck(448_000), 'meets');
+  assert.equal(priceCheck(448_001), 'unknown');
+  assert.equal(priceCheck(485_000), 'unknown');
+  assert.equal(priceCheck(485_001), 'fails');
+  for (const id of ['pg-equity', 'pg-workforce']) {
+    assert.equal(find(screen(null), id).checks[0].outcome, 'meets');
+    assert.equal(find(screen(null, 199_301), id).checks[0].outcome, 'fails');
+    assert.equal(find(screen(null), id).verdict, 'ask', 'income alone cannot make an eligibility determination');
+    assert.match(find(screen(null), id).source, /2026-11-28/);
+  }
 });

@@ -32,7 +32,7 @@ export type SalesFilters = {
   maxBaths: number | null;
   minSqft: number | null;
   maxSqft: number | null;
-  /** Inclusive ISO dates; null start means the default window before the latest recorded sale. */
+  /** Inclusive ISO dates; with neither bound, the window ends at the latest recorded sale. */
   since: string | null;
   until: string | null;
   months: number;
@@ -136,6 +136,9 @@ const UNSEARCHABLE: { pattern: RegExp; term: string; reason: string; impliesHous
   },
 ];
 const ACTIVE_LISTING = /\b(?:for\s+sale|on\s+the\s+market|listed|listings?|active|available|open\s+houses?|asking)\b/;
+// Named adjacent places that visitors commonly mistake for search coverage. Match place names, not street suffixes.
+const VIRGINIA_PLACE =
+  /\b(?:northern\s+virginia|virginia|va|arlington|alexandria|fairfax|loudoun|mclean|reston|vienna|falls church)\b(?!\s+(?:ave(?:nue)?|st(?:reet)?|rd|road|dr(?:ive)?|blvd|boulevard)\b)/;
 const RENTAL = /\b(?:rent(?:al|als|ing)?|lease|for\s+rent)\b/;
 const everywhere = (pattern: RegExp) => new RegExp(pattern.source, 'g');
 /** A five-digit DC or Maryland ZIP code, unless it carries a $ or a price unit. */
@@ -293,6 +296,31 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
     filters.minBaths = Number(baths);
   });
 
+  // Consume whole calendar dates before their year can be mistaken for a year-only search.
+  const exactDateBounds: { since: string | null; until: string | null }[] = [];
+  take(
+    /\b(before|after|on|in|during|since|through)\s+(20\d{2}-\d{2}-\d{2})\b/,
+    ([whole = '', relation, value = '']) => {
+      const ms = Date.parse(value + 'T00:00:00Z');
+      if (!Number.isFinite(ms) || isoDay(ms) !== value) {
+        ignored.push({ term: whole.trim(), reason: 'Use a valid calendar date in YYYY-MM-DD format.' });
+        return;
+      }
+      exactDateBounds.push({
+        since:
+          relation === 'before' || relation === 'through' ? null : relation === 'after' ? isoDay(ms + DAY_MS) : value,
+        until:
+          relation === 'after' || relation === 'since' ? null : relation === 'before' ? isoDay(ms - DAY_MS) : value,
+      });
+    },
+  );
+  take(/\b20\d{2}-\d{2}-\d{2}\b/, ([whole = '']) => {
+    ignored.push({
+      term: whole.trim(),
+      reason: 'Say “on”, “before” or “after” with this date so Ascent knows how to use it.',
+    });
+  });
+
   // Years before prices and ZIP codes, so "2023 to 2024" is a date range. A list of years is read as one span.
   take(
     new RegExp(
@@ -307,6 +335,10 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
     },
   );
 
+  // An explicitly labeled ZIP or "in 22201" is geographic even if it is outside the covered markets.
+  take(/\b(?:zip(?:\s+code)?\s*:?|in)\s+(\d{5})\b(?![.,]\d)(?!\s*(?:k|m|mm|thousand|million)\b)/, ([, zip = '']) => {
+    if (!filters.zips.includes(zip)) filters.zips.push(zip);
+  });
   // ZIP codes before prices, so "near 20814" or "20009 and 20001" is never read as a price.
   take(ZIP, ([, zip = '']) => {
     if (!filters.zips.includes(zip)) filters.zips.push(zip);
@@ -392,10 +424,24 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
     filters.since = `${latestSale.slice(0, 4)}-01-01`;
     filters.until = null;
   });
+  // Before and after a year exclude that entire year. Intersect with any other explicit bounds.
+  take(new RegExp(String.raw`\b(before|after)\s+(${YEAR})\b(?!-\d)`), ([, direction, year = '']) => {
+    if (direction === 'before') {
+      const until = `${Number(year) - 1}-12-31`;
+      if (filters.until === null || until < filters.until) filters.until = until;
+    } else {
+      const since = `${Number(year) + 1}-01-01`;
+      if (filters.since === null || since > filters.since) filters.since = since;
+    }
+  });
+  for (const { since, until } of exactDateBounds) {
+    if (since !== null && (filters.since === null || since > filters.since)) filters.since = since;
+    if (until !== null && (filters.until === null || until < filters.until)) filters.until = until;
+  }
   // A year on its own ("2024 sales in 20011") is that calendar year.
   take(new RegExp(String.raw`(?<![$\d.,])\b(${YEAR})\b(?!\s*(?:k|m|mm|thousand|million)\b)`), ([, year = '']) => {
     // A second year cannot be applied; leaving it in the text reports it as not recognized.
-    if (filters.since !== null) return false;
+    if (filters.since !== null || filters.until !== null) return false;
     filters.since = `${year}-01-01`;
     filters.until = `${year}-12-31`;
   });
@@ -416,6 +462,15 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
   take(/\b(?:prince\s+george'?s?(?:\s+county)?|pg(?:\s+county)?|pgc)\b/, () => {
     if (!filters.counties.includes('PRIN')) filters.counties.push('PRIN');
   });
+  const namesVirginia = VIRGINIA_PLACE.test(text);
+  if (namesVirginia) {
+    text = text.replace(everywhere(VIRGINIA_PLACE), ' ');
+    ignored.push({
+      term: 'Virginia',
+      reason:
+        'Virginia is outside this sales snapshot. Coverage is DC and covered parts of Montgomery and Prince George’s counties, Maryland.',
+    });
+  }
   const saysDc = /\b(?:dc\b|d\.c\.?(?![a-z])|washington\b|district(?: of columbia)?\b)/.test(text);
   const saysMaryland = /\b(?:maryland|md)\b/.test(text);
   const saysCondo = /\b(?:condo(?:minium)?s?|apartments?|units?|flats?)\b/.test(text);
@@ -431,6 +486,7 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
   if (inDc && !inMaryland) markets = ['dc', 'dc-condos'];
   if (inMaryland && !inDc) markets = ['maryland'];
   if (filters.zips.length) markets = markets.filter(market => zipMarkets.has(market));
+  if (namesVirginia && !inDc && !inMaryland && !zipMarkets.size) markets = [];
   if (saysCondo && !saysHouse) {
     if (markets.includes('maryland') && !markets.includes('dc-condos'))
       notes.push('Maryland condominiums are not in Ascent’s records; only DC condos can be searched.');
@@ -476,12 +532,13 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
         'Not recognized as a place, price, size or date in these records. DC neighborhoods are not named in the records; use a ZIP code.',
     });
 
-  if (filters.since === null) filters.until = null;
   return { query, filters, readBack: describeFilters(filters, latestSale), ignored, notes };
 }
 
-export function salesWindow(filters: SalesFilters, latestSale: string) {
-  if (filters.since) return { since: filters.since, until: filters.until ?? latestSale };
+type SalesWindow = { since: string | null; until: string };
+
+export function salesWindow(filters: SalesFilters, latestSale: string): SalesWindow {
+  if (filters.since || filters.until) return { since: filters.since, until: filters.until ?? latestSale };
   return { since: shiftMonths(latestSale, filters.months), until: latestSale };
 }
 
@@ -532,11 +589,12 @@ export function describeFilters(filters: SalesFilters, latestSale: string) {
   else if (filters.maxSqft !== null)
     lines.push(`At most ${filters.maxSqft.toLocaleString('en-US')} sq ft of recorded living area`);
   const window = salesWindow(filters, latestSale);
-  lines.push(
-    filters.since
-      ? `Sold ${longDay(window.since)} – ${longDay(window.until)}`
-      : `Sold in the ${filters.months === 12 ? '12 months' : filters.months === 1 ? 'month' : `${filters.months} months`} up to the latest recorded sale (${longDay(latestSale)})`,
-  );
+  if (filters.since) lines.push(`Sold ${longDay(filters.since)} – ${longDay(window.until)}`);
+  else if (filters.until) lines.push(`Sold through ${longDay(window.until)}, using all earlier records available`);
+  else
+    lines.push(
+      `Sold in the ${filters.months === 12 ? '12 months' : filters.months === 1 ? 'month' : `${filters.months} months`} up to the latest recorded sale (${longDay(latestSale)})`,
+    );
   return lines;
 }
 
@@ -564,9 +622,9 @@ export type SalesRecord = {
   county: MarylandCounty | null;
 };
 
-export function matchesSale(sale: SalesRecord, filters: SalesFilters, window: { since: string; until: string }) {
+export function matchesSale(sale: SalesRecord, filters: SalesFilters, window: SalesWindow) {
   if (!filters.markets.includes(sale.market)) return false;
-  if (sale.soldOn < window.since || sale.soldOn > window.until) return false;
+  if ((window.since !== null && sale.soldOn < window.since) || sale.soldOn > window.until) return false;
   if (filters.zips.length && !filters.zips.includes(sale.zip)) return false;
   // Maryland places limit Maryland sales only. DC markets are in the filter only when the question named DC or a DC
   // ZIP, so a DC sale is never dropped for not being in a Maryland city.
@@ -613,7 +671,7 @@ export type SortOrder = (typeof sortOrders)[number];
 
 export type SalesSummary = {
   version: typeof SALES_SEARCH_VERSION;
-  window: { since: string; until: string };
+  window: SalesWindow;
   count: number;
   medianPrice: number | null;
   lowerQuartile: number | null;

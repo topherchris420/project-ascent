@@ -120,8 +120,11 @@ export const MMP_LIMITS = {
   acquisitionTargeted: 1_597_413,
   maxLoan: 832_750,
 } as const;
-/** Prince George's County release of July 1, 2026: Pathway to Purchase limits at 80% of area median income. */
+/** Prince George's County FY27 Homebuyer Assistance Programs income table, checked November 28, 2026. */
 export const PG_PATHWAY_LIMITS = [93_050, 106_350, 119_650, 132_900, 143_550, 154_200, 164_800, 175_450] as const;
+const PG_120_AMI_LIMITS = [139_500, 159_450, 179_400, 199_300, 215_250, 231_200, 247_150, 263_100] as const;
+const PG_CHECKED_ON = '2026-11-28';
+const PG_PATHWAY_PRICE = { resale: 448_000, newConstruction: 485_000 } as const;
 /** Montgomery County DHCA, MPDU purchase income limits effective May 1, 2026 (household sizes 1–6 posted). */
 export const MPDU_LIMITS = { minimum: 40_000, maximum: [81_500, 93_000, 104_500, 116_500, 125_500, 135_000] } as const;
 export const DC_OPEN_DOORS_MAX_INCOME = 275_400;
@@ -446,6 +449,18 @@ function marylandPrograms(profile: BuyerProfile): ProgramResult[] {
 
   if (profile.area === 'prince-georges') {
     const index = sizeIndex(profile, PG_PATHWAY_LIMITS.length);
+    const priceRule = `Maximum purchase price: ${usd(PG_PATHWAY_PRICE.resale)} for resale or ${usd(PG_PATHWAY_PRICE.newConstruction)} for new construction`;
+    const pathwayPrice: RuleCheck =
+      profile.price === null
+        ? unknown(priceRule, 'Enter a purchase price to compare it.')
+        : profile.price <= PG_PATHWAY_PRICE.resale
+          ? { rule: priceRule, outcome: 'meets', detail: `${usd(profile.price)} is within both published limits.` }
+          : profile.price <= PG_PATHWAY_PRICE.newConstruction
+            ? unknown(
+                priceRule,
+                `${usd(profile.price)} is within the new-construction limit only. Confirm the property type with the program.`,
+              )
+            : { rule: priceRule, outcome: 'fails', detail: `${usd(profile.price)} is over both published limits.` };
     const pathwayChecks = [
       ownership(profile, 3, 'First-time buyer'),
       incomeAtMost(
@@ -455,10 +470,7 @@ function marylandPrograms(profile: BuyerProfile): ProgramResult[] {
         noLimit(profile, PG_PATHWAY_LIMITS.length, 'the county'),
       ),
       residence(profile),
-      unknown(
-        'Maximum purchase price',
-        'A December 2025 county release named $448,000 for resale and $485,000 for new homes. Ascent could not confirm the July 2026 guidelines; ask the county.',
-      ),
+      pathwayPrice,
     ];
     results.push({
       id: 'pg-pathway',
@@ -473,25 +485,36 @@ function marylandPrograms(profile: BuyerProfile): ProgramResult[] {
         'An MMP first mortgage (1st Time Advantage Direct or 6000 with CPIP), per the MMP lender flyer revised January 15, 2026.',
         'A homebuyer class with a HUD-certified counseling agency.',
       ],
-      status: 'The county’s July 1, 2026 release says the program continues for this fiscal year.',
-      source: `County release of July 1, 2026; read ${PROGRAMS_CHECKED_ON}.`,
+      status: 'Confirm funding and the current approval process with a county-approved lender.',
+      source: `County program page and FY27 income table read ${PG_CHECKED_ON}.`,
     });
-    const ami120 = unknown(
+    const equityIncomeIndex = sizeIndex(profile, PG_120_AMI_LIMITS.length);
+    const ami120 = incomeAtMost(
+      profile,
+      equityIncomeIndex === null ? null : PG_120_AMI_LIMITS[equityIncomeIndex],
       'Household income at or below 120% of area median income',
-      'The county has not posted the 120% dollar limits where Ascent could read them; ask the county.',
+      noLimit(profile, PG_120_AMI_LIMITS.length, 'the county'),
     );
+    const equity = [
+      ami120,
+      residence(profile),
+      unknown(
+        'Meets the county’s buyer and location rules',
+        'The county lists qualifying buyer and location criteria that this screener does not check.',
+      ),
+    ];
     results.push({
       id: 'pg-equity',
       name: 'Homeownership Equity Program',
       administrator: 'Prince George’s County Department of Housing and Community Development',
-      url: 'https://content.govdelivery.com/accounts/MDPGC/bulletins/41e8602',
+      url: 'https://www.princegeorgescountymd.gov/departments-offices/housing-community-development/first-time-home-buyers-assistance-programs/homeownership-equity-program',
       provides: 'A 0% loan for down payment and closing costs, forgiven at 20% a year over five years.',
       amount: 'Up to $30,000 per buyer.',
-      verdict: verdictOf([ami120, residence(profile)]),
-      checks: [ami120, residence(profile)],
+      verdict: verdictOf(equity),
+      checks: equity,
       alsoRequired: [],
-      status: 'Announced July 1, 2026.',
-      source: `County release of July 1, 2026; read ${PROGRAMS_CHECKED_ON}.`,
+      status: 'Ask the county about current funding and whether your circumstances fit.',
+      source: `County program page and FY27 income table read ${PG_CHECKED_ON}.`,
     });
     const workforce = [
       ami120,
@@ -502,7 +525,7 @@ function marylandPrograms(profile: BuyerProfile): ProgramResult[] {
       id: 'pg-workforce',
       name: 'Critical Workforce Housing Assistance Program',
       administrator: 'Prince George’s County Department of Housing and Community Development',
-      url: 'https://content.govdelivery.com/accounts/MDPGC/bulletins/41e8602',
+      url: 'https://www.princegeorgescountymd.gov/departments-offices/housing-community-development/first-time-home-buyers-assistance-programs/critical-workforce-housing-assistance-program',
       provides: 'A 0% deferred loan, forgiven at 10% a year over 10 years.',
       amount:
         profile.price === null
@@ -511,8 +534,8 @@ function marylandPrograms(profile: BuyerProfile): ProgramResult[] {
       verdict: verdictOf(workforce),
       checks: workforce,
       alsoRequired: [],
-      status: 'Announced July 1, 2026.',
-      source: `County release of July 1, 2026; read ${PROGRAMS_CHECKED_ON}.`,
+      status: 'Ask the county about current funding and whether your circumstances fit.',
+      source: `County program page and FY27 income table read ${PG_CHECKED_ON}.`,
     });
   }
   return results;
@@ -528,7 +551,7 @@ export function screenPrograms(profile: BuyerProfile): ProgramResult[] {
 }
 
 export const PROGRAM_BOUNDARIES = [
-  `Rules were read from each administrator’s own page or PDF on ${PROGRAMS_CHECKED_ON}. Programs change limits, pause when funds run out and add requirements; the administrator’s current rules decide.`,
+  'Each result names its source and when Ascent checked it. Programs change limits, pause when funds run out and add requirements; the administrator’s current rules decide.',
   '“Worth checking” means your answers fit the rules Ascent could read. It is not approval, a reservation or a promise of funds.',
   'Your answers stay in this browser tab. Nothing is saved or sent.',
   'Mortgage rates are not shown. Freddie Mac publishes a weekly national average at freddiemac.com/pmms; a lender quote is what applies to you.',
