@@ -70,3 +70,35 @@ test('sales search is explicit about dates, coverage and partial answers', async
   await expect(page.getByText('These results only reflect the filters listed above.')).toBeVisible();
   await expect(page.getByText(/Sale records do not record parking or garages/)).toBeVisible();
 });
+
+test('a buyer can browse sales, revisit a result page and start a fresh sort on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(MD_HOUSES);
+  await page.getByRole('link', { name: 'View individual sales' }).click();
+  const heading = page.locator('#sales-list-title');
+  await expect(heading).toBeInViewport();
+  await expect(heading).toHaveText(/^Sales 1–50 of /);
+  const nav = page.getByRole('navigation', { name: 'Sales result pages' }).first();
+  await expect(nav.getByRole('link', { name: 'Previous page' })).toHaveCount(0);
+  const lowestPrice = page.getByRole('link', { name: 'Lowest price', exact: true });
+  await lowestPrice.click();
+  await expect(lowestPrice).toHaveAttribute('aria-current', 'true');
+  const row = salesTable(page).getByRole('row').nth(1);
+  const firstHome = await row.innerText();
+  await nav.getByRole('link', { name: 'Next page' }).click();
+  await expect(heading).toHaveText(/^Sales 51–100 of /);
+  await expect(heading).toBeInViewport();
+  await expect(row).not.toHaveText(firstHome, { useInnerText: true });
+  expect(new URL(page.url()).searchParams.get('sort')).toBe('price-low');
+  const pageTwo = page.url();
+  await page.reload();
+  await expect(heading).toHaveText(/^Sales 51–100 of /);
+  await nav.getByRole('link', { name: 'Previous page' }).click();
+  await expect(heading).toHaveText(/^Sales 1–50 of /);
+  await expect(row).toHaveText(firstHome, { useInnerText: true });
+  await page.goBack();
+  await expect(page).toHaveURL(pageTwo);
+  await expect(heading).toHaveText(/^Sales 51–100 of /);
+  await page.getByRole('link', { name: 'Newest first' }).click();
+  await expect(heading).toHaveText(/^Sales 1–50 of /);
+});

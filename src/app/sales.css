@@ -313,6 +313,30 @@
   color: var(--ui-on-primary);
   text-decoration: none;
 }
+#sales-list-title {
+  scroll-margin-top: 5rem;
+}
+.sales-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.sales-jump,
+.sales-pagination a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sales-jump {
+  margin-top: 8px;
+}
 .sales-table-wrap {
   margin-top: 8px;
   overflow-x: auto;

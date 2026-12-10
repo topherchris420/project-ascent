@@ -687,6 +687,8 @@ export type SalesSummary = {
   byZip: SalesGroup[];
   rows: SalesRecord[];
   shown: number;
+  page: number;
+  pageCount: number;
 };
 export const MAX_ROWS = 50;
 
@@ -715,6 +717,7 @@ export function summarizeSales(
   filters: SalesFilters,
   latestSale: string,
   sort: SortOrder = 'newest',
+  requestedPage = 1,
 ): SalesSummary {
   const window = salesWindow(filters, latestSale);
   const sales = all.filter(sale => matchesSale(sale, filters, window));
@@ -738,6 +741,11 @@ export function summarizeSales(
         return b.soldOn < a.soldOn ? -1 : b.soldOn > a.soldOn ? 1 : a.saleId < b.saleId ? -1 : 1;
     }
   });
+  const pageCount = Math.ceil(ordered.length / MAX_ROWS);
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, Math.max(1, pageCount)) : 1;
+  const offset = (page - 1) * MAX_ROWS;
+  const rows = ordered.slice(offset, offset + MAX_ROWS);
   const bandOf = (price: number) => PRICE_BANDS.findIndex(band => price < band.max);
   const monthLabel = (key: string) =>
     new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -775,8 +783,10 @@ export function summarizeSales(
     )
       .sort((a, b) => b.count - a.count || (a.key < b.key ? -1 : 1))
       .slice(0, MAX_ZIP_GROUPS),
-    rows: ordered.slice(0, MAX_ROWS),
-    shown: Math.min(MAX_ROWS, ordered.length),
+    rows,
+    shown: rows.length,
+    page,
+    pageCount,
   };
 }
 
