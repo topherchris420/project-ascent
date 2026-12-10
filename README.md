@@ -14,9 +14,13 @@ Ascent is a **free, open-source home decision studio** for buyers, homeowners an
 
 [![CI](https://github.com/topherchris420/project-ascent/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/topherchris420/project-ascent/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-24344d.svg)](LICENSE) [![Node.js 24](https://img.shields.io/badge/Node.js-24.x-24344d.svg)](package.json)
 
-<a href="docs/media/more-than-a-number.mp4"><img src="docs/media/more-than-a-number-poster.jpg" width="300" alt="Watch More Than a Number, a 58-second film about Ascent"></a>
+<a href="https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4"><img src="public/media/the-block-has-receipts.jpg" width="680" alt="Play The Block Has Receipts, a 29-second Project Ascent ad"></a>
 
-*[More Than a Number](docs/media/more-than-a-number.mp4), a 58-second film featuring a fictional home.*
+**[Watch The Block Has Receipts](https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4)** · [Download MP4](public/media/the-block-has-receipts.mp4?raw=true) · **[Try the Silver Spring search from the film](https://project-ascent-theta.vercel.app/sales?q=Houses+in+Silver+Spring+between+%24500k+and+%24750k)**
+
+One question, 934 recorded sales. See what Silver Spring houses sold for in the $500,000 to $750,000 range from September 25, 2025 through September 24, 2026.
+
+*Also watch [More Than a Number](docs/media/more-than-a-number.mp4), a 58-second film featuring a fictional home.*
 
 </div>
 
