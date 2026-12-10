@@ -5,6 +5,7 @@ import {
   parseMoney,
   parseSalesQuery,
   salesWindow,
+  sortOrders,
   summarizeSales,
   type SalesRecord,
 } from '../src/lib/market-search';
@@ -143,12 +144,29 @@ test('summaries hand-check: medians, quartiles, $/sq ft and small-group suppress
   assert.equal(summarizeSales(sales, filters, LATEST, 'ppsf-low').rows.at(-1)?.sqft, null, 'no area sorts last');
 });
 
-test('the sale list is capped and the cap is reported', () => {
-  const many = Array.from({ length: MAX_ROWS + 7 }, (_, i) => sale({}, i));
-  const summary = summarizeSales(many, parse('dc houses').filters, LATEST);
-  assert.equal(summary.count, MAX_ROWS + 7);
-  assert.equal(summary.rows.length, MAX_ROWS);
-  assert.equal(summary.shown, MAX_ROWS);
+test('each matching sale is reachable once in each sort order and every page summarizes the full search', () => {
+  const many = Array.from({ length: MAX_ROWS + 7 }, (_, i) =>
+    sale({ price: 400_000 + (i % 3) * 50_000, sqft: i % 4 ? 1000 : null }, i),
+  );
+  const filters = parse('dc houses').filters;
+  for (const sort of sortOrders) {
+    const first = summarizeSales(many, filters, LATEST, sort);
+    const last = summarizeSales(many, filters, LATEST, sort, 2);
+    assert.equal(first.page, 1);
+    assert.equal(last.pageCount, 2);
+    assert.equal(first.shown, MAX_ROWS);
+    assert.equal(last.shown, 7);
+    assert.equal(last.count, many.length);
+    assert.equal(last.medianPrice, first.medianPrice);
+    assert.deepEqual(last.byPriceBand, first.byPriceBand);
+    assert.deepEqual([...first.rows, ...last.rows].map(row => row.saleId).sort(), many.map(row => row.saleId).sort());
+    assert.deepEqual(summarizeSales(many, filters, LATEST, sort, 999).rows, last.rows);
+  }
+  for (const invalid of [0, -1, 1.5, Infinity, NaN]) {
+    assert.equal(summarizeSales(many, filters, LATEST, 'newest', invalid).page, 1);
+  }
+  assert.equal(summarizeSales([], filters, LATEST).pageCount, 0);
+  assert.equal(summarizeSales(many.slice(0, MAX_ROWS), filters, LATEST).pageCount, 1);
 });
 
 test('ZIP codes are never read as prices', () => {

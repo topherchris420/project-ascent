@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { recordedSalesSources, searchRecordedSales } from '@/lib/market-search-data';
 import {
   MAX_QUERY_LENGTH,
+  MAX_ROWS,
   MAX_ZIP_GROUPS,
   MIN_GROUP_FOR_MEDIAN,
   SALES_SEARCH_BOUNDARIES,
@@ -110,16 +111,39 @@ function Breakdown({ title, groups, caption }: { title: string; groups: SalesGro
 export default async function SalesSearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; sort?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; sort?: string | string[]; page?: string | string[] }>;
 }) {
   const params = await searchParams;
   const query = (typeof params.q === 'string' ? params.q : '').slice(0, MAX_QUERY_LENGTH).trim();
-  const sort = (sortOrders as readonly string[]).includes(String(params.sort)) ? (params.sort as SortOrder) : 'newest';
-  const result = query ? searchRecordedSales(query, sort) : null;
+  const sort = sortOrders.find(order => order === params.sort) ?? 'newest';
+  const page = typeof params.page === 'string' && /^\d+$/.test(params.page) ? Number(params.page) : 1;
+  const result = query ? searchRecordedSales(query, sort, page) : null;
   const sources = result?.snapshots ?? recordedSalesSources();
   const summary = result?.summary;
-  const hrefFor = (order: SortOrder) =>
-    `/sales?${new URLSearchParams({ q: query, ...(order === 'newest' ? {} : { sort: order }) })}`;
+  const hrefFor = (order: SortOrder, pageNumber = 1) => {
+    const params = new URLSearchParams({ q: query });
+    if (order !== 'newest') params.set('sort', order);
+    if (pageNumber > 1) params.set('page', String(pageNumber));
+    return `/sales?${params}#sales-list-title`;
+  };
+  const offset = summary ? (summary.page - 1) * MAX_ROWS : 0;
+  const pagination = summary && summary.pageCount > 1 && (
+    <nav className="sales-pagination" aria-label="Sales result pages">
+      {summary.page > 1 && (
+        <a rel="prev" href={hrefFor(sort, summary.page - 1)}>
+          Previous page
+        </a>
+      )}
+      <span>
+        Page {summary.page.toLocaleString('en-US')} of {summary.pageCount.toLocaleString('en-US')}
+      </span>
+      {summary.page < summary.pageCount && (
+        <a rel="next" href={hrefFor(sort, summary.page + 1)}>
+          Next page
+        </a>
+      )}
+    </nav>
+  );
   return (
     <div className="studio-page sales-page">
       <a className="skip-link" href="#sales-main">
@@ -234,6 +258,11 @@ export default async function SalesSearchPage({
                   <dd className="sales-tile-note">As recorded by the assessor</dd>
                 </div>
               </dl>
+              {summary.count > 0 && (
+                <a className="sales-jump" href="#sales-list-title">
+                  View individual sales
+                </a>
+              )}
               {summary.count === 0 && (
                 <p className="sales-empty">
                   {result.parsed.filters.markets.length === 0
@@ -266,24 +295,20 @@ export default async function SalesSearchPage({
             {summary.count > 0 && (
               <section className="sales-list" aria-labelledby="sales-list-title">
                 <div className="sales-list-head">
-                  <h2 id="sales-list-title">
+                  <h2 id="sales-list-title" tabIndex={-1}>
                     {summary.shown < summary.count
-                      ? `${summary.shown} of ${summary.count.toLocaleString('en-US')} sales`
+                      ? `Sales ${(offset + 1).toLocaleString('en-US')}–${(offset + summary.shown).toLocaleString('en-US')} of ${summary.count.toLocaleString('en-US')}`
                       : `All ${summary.count.toLocaleString('en-US')} sales`}
                   </h2>
                   <nav className="sales-sort" aria-label="Sort sales">
                     {sortOrders.map(order => (
-                      <Link
-                        key={order}
-                        href={hrefFor(order)}
-                        scroll={false}
-                        aria-current={order === sort ? 'true' : undefined}
-                      >
+                      <Link key={order} href={hrefFor(order)} aria-current={order === sort ? 'true' : undefined}>
                         {sortLabels[order]}
                       </Link>
                     ))}
                   </nav>
                 </div>
+                {pagination}
                 <div className="sales-table-wrap" tabIndex={0} role="region" aria-labelledby="sales-list-title">
                   {/* Roles keep the table's semantics where a phone layout re-flows rows into stacked cards. */}
                   <table className="sales-table" role="table">
@@ -356,6 +381,7 @@ export default async function SalesSearchPage({
                     </tbody>
                   </table>
                 </div>
+                {pagination}
               </section>
             )}
           </>

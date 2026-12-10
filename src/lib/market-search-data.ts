@@ -125,7 +125,7 @@ export function recordedSalesSources() {
   return salesMarkets.map(market => ({ market, latestSale: lastSale[market], attribution: attribution[market] }));
 }
 
-export function searchRecordedSales(query: string, sort: SortOrder = 'newest') {
+export function searchRecordedSales(query: string, sort: SortOrder = 'newest', page = 1) {
   const index = salesIndex();
   const { firstSale, lastSale } = salesSnapshotProvenance();
   const overall = salesMarkets
@@ -147,6 +147,6 @@ export function searchRecordedSales(query: string, sort: SortOrder = 'newest') {
       parsed.notes.push(
         `${salesMarketLabels[market]} in Ascent’s records start ${longDay(firstSale[market])}; there are no earlier sales to show.`,
       );
-  const summary = summarizeSales(index.sales, parsed.filters, latest, sort);
+  const summary = summarizeSales(index.sales, parsed.filters, latest, sort, page);
   return { parsed, summary, snapshots: recordedSalesSources() };
 }
