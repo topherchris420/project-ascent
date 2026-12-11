@@ -39,8 +39,8 @@ export type SourceAdapter<Scope, Raw = Record<string, unknown>> = {
   /** Why a row is rejected, or null when it is usable. */
   validate(row: Raw, scope: Scope): string | null;
   normalize(row: Raw, context: { observedAt: string; published: string | null; scope: Scope }): Observation[];
-  /** Optional dataset-level publication time, fetched once per run. */
-  publication?: { url: string; parse(body: string): string | null };
+  /** Optional publisher metadata fetched before paging, and again when consistency is required. */
+  publication?: { url: string; parse(body: string): string | null; verifyUnchanged?: boolean };
 };
 export type ManifestStatus = 'complete' | 'partial' | 'failed' | 'disabled' | 'deferred';
 export type IngestionManifest = {
@@ -232,7 +232,14 @@ export async function ingest<Scope, Raw>(
         manifest.valid += 1;
         collected.push(...adapter.normalize(row, { observedAt, published: manifest.publishedAt, scope }));
       }
-      if (!parsed.more || !parsed.rows.length) break;
+      if (!parsed.more) break;
+      if (!parsed.rows.length) throw new Error('The source reported more rows but returned an empty page.');
+    }
+    if (manifest.status === 'complete' && adapter.publication?.verifyUnchanged) {
+      const { body } = await politeRequest(source, adapter.publication.url, ctx);
+      manifest.requests += 1;
+      if (adapter.publication.parse(body) !== manifest.publishedAt)
+        throw new Error('Source publication changed during pagination. Run the refresh again.');
     }
   } catch (error) {
     manifest.status = error instanceof DeferredError ? 'deferred' : collected.length ? 'partial' : 'failed';

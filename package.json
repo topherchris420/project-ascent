@@ -22,6 +22,7 @@
     "evaluate:ai": "tsx scripts/evaluate-ai.ts",
     "validate:valuation": "tsx scripts/validate-valuation.ts",
     "datasets:sales-search": "tsx scripts/build-sales-search.ts",
+    "datasets:sales-search:refresh": "node --import tsx scripts/refresh-sales-search.ts",
     "replicate": "tsx scripts/replicate.ts",
     "replication:sign": "tsx scripts/replication/sign-record.ts",
     "usability:register": "tsx scripts/usability/register.ts",

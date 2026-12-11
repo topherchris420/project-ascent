@@ -82,12 +82,12 @@ export const ASCENT_POLICY = {
 } as const;
 
 const CHECKED = '2026-10-22';
-const ccBy = (evidence: string) =>
+const ccBy = (evidence: string, checkedOn = CHECKED) =>
   ({
     name: 'Creative Commons Attribution 4.0 International (CC BY 4.0)',
     kind: 'open',
     evidence,
-    checkedOn: CHECKED,
+    checkedOn,
     termsUrl: 'https://creativecommons.org/licenses/by/4.0/',
   }) as const;
 const openUses: Record<SourceUse, boolean> = {
@@ -140,7 +140,7 @@ export const PUBLIC_SOURCES: readonly PublicSource[] = [
     jurisdiction: 'dc',
     phase: 'A',
     categories: ['recorded-transfers'],
-    license: ccBy(`Layer item information at ${DC_LAND}/57/iteminfo?f=json states CC BY 4.0.`),
+    license: ccBy(`Layer item information at ${DC_LAND}/57/iteminfo?f=json states CC BY 4.0.`, '2026-12-11'),
     attribution: `${DC_ATTRIBUTION} Tax System Property Sales (CAMA).`,
     uses: openUses,
     access: { protocol: 'arcgis-rest', endpoint: `${DC_LAND}/57` },
@@ -307,7 +307,7 @@ export const PUBLIC_SOURCES: readonly PublicSource[] = [
       kind: 'public-domain',
       evidence:
         'Dataset metadata at https://opendata.maryland.gov/api/views/ed4q-f8tm.json lists license “Public Domain”.',
-      checkedOn: CHECKED,
+      checkedOn: '2026-12-11',
       termsUrl: 'https://opendata.maryland.gov/d/ed4q-f8tm',
     },
     attribution: 'Maryland SDAT and MDP real property assessment data (public domain).',
@@ -316,6 +316,7 @@ export const PUBLIC_SOURCES: readonly PublicSource[] = [
     fields: {
       requested: [
         'account_id_mdp_field_acctid',
+        'jurisdiction_code_mdp_field_jurscode',
         'sales_segment_1_transfer_date_yyyy_mm_dd_mdp_field_tradate_sdat_field_89',
         'sales_segment_1_consideration_mdp_field_considr1_sdat_field_90',
         'sales_segment_1_how_conveyed_ind_mdp_field_convey1_sdat_field_87',
@@ -323,6 +324,10 @@ export const PUBLIC_SOURCES: readonly PublicSource[] = [
         'deed_reference_1_folio_mdp_field_dr1folio_sdat_field_31',
         'sales_segment_2_transfer_date_yyyy_mm_dd_sdat_field_109',
         'sales_segment_2_consideration_sdat_field_110',
+        'sales_segment_2_how_conveyed_ind_sdat_field_107',
+        'sales_segment_3_transfer_date_yyyy_mm_dd_sdat_field_129',
+        'sales_segment_3_consideration_sdat_field_130',
+        'sales_segment_3_how_conveyed_ind_sdat_field_127',
         'current_assessment_year_total_assessment_sdat_field_172',
         'current_assessment_year_total_phase_in_value_sdat_field_171',
         'prior_assessment_year_total_assessment_sdat_field_161',

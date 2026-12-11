@@ -1,8 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { activeSalesVersion, SALES_SNAPSHOT_DIR } from '../../src/lib/market-search-data';
 
-const DC_CONDOS = '/sales?q=2+bed+condos+in+20009+under+%24700k+in+the+last+6+months';
-const MD_HOUSES = '/sales?q=Houses+in+Silver+Spring+between+%24500k+and+%24750k';
+const DC_CONDOS = '/sales?dataset=original&q=2+bed+condos+in+20009+under+%24700k+in+the+last+6+months';
+const MD_HOUSES = '/sales?dataset=original&q=Houses+in+Silver+Spring+between+%24500k+and+%24750k';
 
 const salesTable = (page: Page) =>
   page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Living area', exact: true }) });
@@ -101,4 +104,41 @@ test('a buyer can browse sales, revisit a result page and start a fresh sort on 
   await expect(heading).toHaveText(/^Sales 51–100 of /);
   await page.getByRole('link', { name: 'Newest first' }).click();
   await expect(heading).toHaveText(/^Sales 1–50 of /);
+});
+
+test('the film stays pinned while current search and pagination use the refreshed release', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(MD_HOUSES);
+  const heading = page.locator('#sales-list-title');
+  await expect(heading).toHaveText('Sales 1–50 of 934');
+  await expect(page.getByText('$625,000', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Sep 25, 2025 – Sep 24, 2026', { exact: true }).first()).toBeVisible();
+
+  await page.goto(MD_HOUSES.replace('dataset=original&', ''));
+  const active = activeSalesVersion();
+  await expect(page).toHaveURL(url => url.searchParams.get('dataset') === active);
+
+  const release = readdirSync(join(SALES_SNAPSHOT_DIR, 'releases'))[0].split('.')[0];
+  await page.goto(MD_HOUSES.replace('dataset=original', `dataset=${release}`));
+  await expect(page.getByText('Refreshed recorded-sales dataset.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Refresh provenance' })).toBeVisible();
+  const version = new URL(page.url()).searchParams.get('dataset');
+  expect(version).toBe(release);
+  const row = salesTable(page).getByRole('row').nth(1);
+  await expect(row.getByRole('link', { name: 'Refresh source' })).toHaveAttribute('href', '#md-sdat-assessments');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await accessible(page);
+  const next = page.getByRole('link', { name: 'Next page' }).first();
+  await next.click();
+  await expect(heading).toHaveText(/^Sales 51–100 of /);
+  await expect(heading).toBeInViewport();
+  expect(new URL(page.url()).searchParams.get('dataset')).toBe(version);
+  await page.reload();
+  await expect(heading).toHaveText(/^Sales 51–100 of /);
+  await page.getByRole('link', { name: 'Highest price', exact: true }).click();
+  await expect(heading).toHaveText(/^Sales 1–50 of /);
+  expect(new URL(page.url()).searchParams.get('dataset')).toBe(version);
+  await page.goto('/sales?dataset=unknown');
+  await expect(page.getByRole('heading', { name: 'This page isn’t here.', exact: true })).toBeVisible();
+  await expect(salesTable(page)).toHaveCount(0);
 });
