@@ -1,7 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
 import { Search } from 'lucide-react';
-import { recordedSalesSources, searchRecordedSales } from '@/lib/market-search-data';
+import {
+  activeSalesVersion,
+  recordedSalesSources,
+  salesVersionExists,
+  searchRecordedSales,
+} from '@/lib/market-search-data';
+import { ORIGINAL_SALES_VERSION } from '@/lib/sales-search-release';
 import {
   MAX_QUERY_LENGTH,
   MAX_ROWS,
@@ -18,6 +25,7 @@ import { displayDcAddress } from '@/lib/address-format';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import '../pricing-studio.css';
 import '../sales.css';
+import { SalesResultsHeading } from './results-heading';
 
 export const metadata: Metadata = {
   title: 'Search recorded home sales · Ascent',
@@ -111,21 +119,33 @@ function Breakdown({ title, groups, caption }: { title: string; groups: SalesGro
 export default async function SalesSearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; sort?: string | string[]; page?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    sort?: string | string[];
+    page?: string | string[];
+    dataset?: string | string[];
+  }>;
 }) {
   const params = await searchParams;
   const query = (typeof params.q === 'string' ? params.q : '').slice(0, MAX_QUERY_LENGTH).trim();
   const sort = sortOrders.find(order => order === params.sort) ?? 'newest';
   const page = typeof params.page === 'string' && /^\d+$/.test(params.page) ? Number(params.page) : 1;
-  const result = query ? searchRecordedSales(query, sort, page) : null;
-  const sources = result?.snapshots ?? recordedSalesSources();
-  const summary = result?.summary;
-  const hrefFor = (order: SortOrder, pageNumber = 1) => {
-    const params = new URLSearchParams({ q: query });
-    if (order !== 'newest') params.set('sort', order);
-    if (pageNumber > 1) params.set('page', String(pageNumber));
-    return `/sales?${params}#sales-list-title`;
+  const active = activeSalesVersion();
+  const version = params.dataset ?? active;
+  if (typeof version !== 'string' || !salesVersionExists(version)) notFound();
+  const queryParams = (text: string, dataset: string, order: SortOrder = 'newest', pageNumber = 1) => {
+    const search = new URLSearchParams({ dataset });
+    if (text) search.set('q', text);
+    if (order !== 'newest') search.set('sort', order);
+    if (pageNumber > 1 && Number.isSafeInteger(pageNumber)) search.set('page', String(pageNumber));
+    return search;
   };
+  if (query && params.dataset === undefined) redirect(`/sales?${queryParams(query, version, sort, page)}`);
+  const result = query ? searchRecordedSales(query, sort, page, version) : null;
+  const sources = result ? { markets: result.snapshots, refresh: result.refresh } : recordedSalesSources(version);
+  const summary = result?.summary;
+  const hrefFor = (order: SortOrder, pageNumber = 1) =>
+    `/sales?${queryParams(query, version, order, pageNumber)}#sales-list-title`;
   const offset = summary ? (summary.page - 1) * MAX_ROWS : 0;
   const pagination = summary && summary.pageCount > 1 && (
     <nav className="sales-pagination" aria-label="Sales result pages">
@@ -159,6 +179,7 @@ export default async function SalesSearchPage({
             estimate.
           </p>
           <form className="sales-form" action="/sales" method="get" role="search">
+            <input type="hidden" name="dataset" value={version} />
             <label htmlFor="sales-q">Describe the sales you want to see</label>
             <div className="sales-field">
               <Search size={20} aria-hidden="true" />
@@ -180,11 +201,20 @@ export default async function SalesSearchPage({
           <div className="sales-examples" aria-label="Example searches">
             <span>Try:</span>
             {EXAMPLES.map(example => (
-              <Link key={example} href={`/sales?${new URLSearchParams({ q: example })}`}>
+              <Link key={example} href={`/sales?${queryParams(example, version)}`}>
                 {example}
               </Link>
             ))}
           </div>
+          <p>
+            {sources.refresh ? 'Refreshed recorded-sales dataset.' : 'Original recorded-sales snapshot.'}
+            {version !== active && (
+              <>
+                {' '}
+                <Link href={`/sales?${queryParams(query, active, sort)}`}>Search the current dataset</Link>
+              </>
+            )}
+          </p>
         </section>
 
         {result && summary && (
@@ -295,11 +325,11 @@ export default async function SalesSearchPage({
             {summary.count > 0 && (
               <section className="sales-list" aria-labelledby="sales-list-title">
                 <div className="sales-list-head">
-                  <h2 id="sales-list-title" tabIndex={-1}>
+                  <SalesResultsHeading pageUrl={hrefFor(sort, summary.page)}>
                     {summary.shown < summary.count
                       ? `Sales ${(offset + 1).toLocaleString('en-US')}–${(offset + summary.shown).toLocaleString('en-US')} of ${summary.count.toLocaleString('en-US')}`
                       : `All ${summary.count.toLocaleString('en-US')} sales`}
-                  </h2>
+                  </SalesResultsHeading>
                   <nav className="sales-sort" aria-label="Sort sales">
                     {sortOrders.map(order => (
                       <Link key={order} href={hrefFor(order)} aria-current={order === sort ? 'true' : undefined}>
@@ -347,6 +377,15 @@ export default async function SalesSearchPage({
                             )}
                             <small>
                               {place(sale)} · {salesMarketLabels[sale.market]}
+                              {result.refreshedPage.has(sale.saleId) && (
+                                <>
+                                  {' '}
+                                  ·{' '}
+                                  <a href={sale.market === 'maryland' ? '#md-sdat-assessments' : '#dc-property-sales'}>
+                                    Refresh source
+                                  </a>
+                                </>
+                              )}
                             </small>
                           </th>
                           <td role="cell" className="sales-sold">
@@ -396,13 +435,35 @@ export default async function SalesSearchPage({
           </ul>
           <h3>Sources</h3>
           <ul className="sales-sources">
-            {sources.map(snapshot => (
+            {sources.markets.map(snapshot => (
               <li key={snapshot.market}>
-                <strong>{salesMarketLabels[snapshot.market]}</strong>: {snapshot.attribution} Latest recorded sale in
-                this snapshot: {day(snapshot.latestSale)}.
+                <strong>{salesMarketLabels[snapshot.market]}</strong>: {snapshot.attribution} Latest sale included:{' '}
+                {day(snapshot.latestSale)}.
               </li>
             ))}
           </ul>
+          {sources.refresh && (
+            <>
+              <h3>Refresh provenance</h3>
+              <p>
+                Ascent filters transfers and joins them to addresses and property details from the original snapshots.
+                Recent sales may arrive after a delay.
+              </p>
+              <ul className="sales-sources">
+                {Object.entries(sources.refresh).map(([id, source]) => (
+                  <li key={id} id={id}>
+                    <strong>{source.manifest.sourceName}</strong>. {source.attribution}{' '}
+                    <a href={source.termsUrl}>{source.manifest.license}</a> ·{' '}
+                    <a href={source.metadataUrl}>Publisher metadata</a>. {source.accepted.toLocaleString('en-US')} sales
+                    added. Checked {day(source.manifest.finishedAt.slice(0, 10))}.
+                    {source.manifest.publishedAt && (
+                      <> Source published {day(source.manifest.publishedAt.slice(0, 10))}.</>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       </main>
       <SiteFooter />

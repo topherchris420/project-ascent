@@ -19,11 +19,11 @@ A disabled source makes no request. Its adapter refuses to run, and the record n
 
 | Source | Phase | Status | License (checked) | Refresh limits | Limits, or the permission required |
 | --- | --- | --- | --- | --- | --- |
-| `dc-property-sales`: District Tax System Property Sales | A | enabled | CC BY 4.0 (2026-10-22) | daily republish; 12 h cache; ≤600 requests/h | Recordation lags closing by weeks. The current owner name is never requested. |
+| `dc-property-sales`: District Tax System Property Sales | A | enabled | CC BY 4.0 (2026-12-11) | daily republish; 12 h cache; ≤600 requests/h | Recordation lags closing by weeks. The current owner name is never requested. |
 | `dc-tax-extract`: District ITSPE | A | enabled | CC BY 4.0 (2026-10-22) | periodic; 12 h cache; ≤600/h | Carries only the latest sale. Owner, mailing, mortgage company and homestead fields are never requested. |
 | `dc-building-permits`: Department of Buildings | A | enabled | CC BY 4.0 (2026-10-22) | continuous; 12 h cache; ≤600/h | The current year is checked live; earlier years come from the bundled snapshot. A permit authorizes work and does not show it was finished. |
 | `dc-cama-and-addresses`: CAMA and Address Points | A | enabled (bundled) | CC BY 4.0 (2026-10-22) | not refreshed live | Refreshing would change what the published studies scored, so it is manual and requires re-validation. |
-| `md-sdat-assessments`: Maryland SDAT/MDP | B | enabled | Public domain (2026-10-22) | about monthly; 24 h cache; ≤300/h | Three most recent transfers per account. Grantor names and mailing addresses are never requested. |
+| `md-sdat-assessments`: Maryland SDAT/MDP | B | enabled | Public domain (2026-12-11) | about monthly; 24 h cache; ≤300/h | Three most recent transfers per account. Grantor names and mailing addresses are never requested. |
 | `montgomery-permits`: Montgomery DPS | B | enabled | Public domain (2026-10-22) | daily; 12 h cache; ≤300/h | Matched by exact address; a permit filed under a variant address is missed. |
 | `prince-georges-permits` | B | **disabled** | No stated license | none | Needs a published open license, or written county permission covering display, monitoring and redistribution. |
 | `fairfax-county-records` | C | **disabled** | Permission not received (2026-10-18) | none | Needs a written county reply naming the datasets, permitted uses, attribution, refresh limits and expiry. |
@@ -53,6 +53,24 @@ npm.cmd run sources:refresh -- --dry-run # runs and prints without writing
 ```
 
 The refresh never changes a snapshot, a fingerprint or an estimate. A `--check` that differs means the live source changed, which is expected; record a new dated run rather than editing an old one.
+
+## Recorded-sales search releases
+
+The [recorded-sales search](https://project-ascent-theta.vercel.app/sales) uses the original 118,868-sale index plus a separately versioned set of transfers. The base and its source fingerprints are stored in [`src/datasets/sales-search/`](../src/datasets/sales-search/). The film’s Silver Spring example uses `dataset=original` and returns 934 sales at a $625,000 median. Search, sort and pagination links pin the selected release. An unpinned search resolves to the active release.
+
+```sh
+npm run datasets:sales-search:refresh -- --dry-run
+npm run datasets:sales-search:refresh
+npm run datasets:sales-search:refresh -- --activate VERSION
+```
+
+1. **Verify and build locally.** The command checks the registry for display, bulk download and redistribution before requesting records. It verifies the publisher license in [DC layer 57 item metadata](https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Property_and_Land_WebMercator/FeatureServer/57/iteminfo?f=json) and [Maryland dataset ed4q-f8tm metadata](https://opendata.maryland.gov/api/views/ed4q-f8tm.json) on each run. The two publishers report CC BY 4.0 and Public Domain, respectively, verified December 11, 2026. The DC license requires credit, a license link and a description of Ascent’s filtering and joins. The CLI uses the shared ingestion limits and field allowlists. Publisher failures, partial pagination and a Maryland publication change during the run stop the build.
+2. **Review the candidate.** The command reports added, absent and revised transfers per market. A normal run writes a checksum-addressed archive under `releases/` and prints a local preview URL. A dry run prints the report without writing. The archive records the original index checksum, each source’s endpoint, license evidence, request dates, source manifest and exclusions, and each admitted transfer’s normalized observation and fingerprint. The URL’s version verifies the archive payload.
+3. **Activate locally after review.** The activation command validates the archive and atomically updates `active-version.txt`. Use `--activate original` or specify a previous release to roll back. Keep previously published archives for pinned result links, subject to the source permissions. Publishing or deploying a release is a separate step.
+
+Each run re-reads transfers strictly after the base cutoff for the market and before the run day, so it can catch late additions within that window. DC applies the assessor-qualified and shared-price filters. Maryland checks all three transfer slots for private arm’s-length improved transfers at or above $50,000. Both sources use parcel IDs to join to covered homes and retain their original property details. Maryland’s rolling transfer slots can drop older observations, and corrections can also remove or revise sales. Review these changes against the active release before activation. A page-cap failure calls for dividing the source requests into smaller date windows before retrying.
+
+The December 11, 2026 release adds 402 DC house sales through December 3, 196 DC condo sales through December 2, and 1,450 Maryland sales through November 18. The dates describe the newest admitted transaction in each market. Publisher and check dates are shown separately on the search page. The refresh code reads the original property snapshots for labels and filters. The valuation engine and the study tools read their existing frozen datasets.
 
 ## Data-quality metrics (run of October 22, 2026)
 

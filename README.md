@@ -16,7 +16,7 @@ Ascent is a **free, open-source home decision studio** for buyers, homeowners an
 
 <a href="https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4"><img src="public/media/the-block-has-receipts.jpg" width="680" alt="Play The Block Has Receipts, a 29-second Project Ascent ad"></a>
 
-**[Watch The Block Has Receipts](https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4)** · [Download MP4](public/media/the-block-has-receipts.mp4?raw=true) · **[Try the Silver Spring search from the film](https://project-ascent-theta.vercel.app/sales?q=Houses+in+Silver+Spring+between+%24500k+and+%24750k)**
+**[Watch The Block Has Receipts](https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4)** · [Download MP4](public/media/the-block-has-receipts.mp4?raw=true) · **[Try the Silver Spring search from the film](https://project-ascent-theta.vercel.app/sales?dataset=original&q=Houses+in+Silver+Spring+between+%24500k+and+%24750k)**
 
 One question, 934 recorded sales. See what Silver Spring houses sold for in the $500,000 to $750,000 range from September 25, 2025 through September 24, 2026.
 
@@ -69,7 +69,7 @@ Ascent is designed for a homeowner asking more than *“What is my house worth?�
 
 | Capability | What you can investigate | Important boundary |
 | --- | --- | --- |
-| **Recorded-sales search** | Natural-language filters over 118,868 historical DC and Maryland sales; counts, distributions and linked property pages | These are recorded transactions, **not live homes for sale**; unsupported filters are disclosed |
+| **Recorded-sales search** | Natural-language filters over DC and Maryland recorded sales; counts, distributions and linked property pages | These are recorded transactions, **not live homes for sale**; unsupported filters are disclosed |
 | **Homebuyer program screener** | Compare entered details with 10 DC and Maryland assistance programs; each published rule marked met, unmet or unknown | Screening is not approval; funding, lender and administrator requirements must be verified |
 | **Home Decision Brief** | Seven plain-language answers about value, supporting sales, reliability, freshness, missing facts, choices, sensitivities and next steps | If evidence is inadequate, the answer is **Not stated**, not a made-up figure |
 | **Explainable pricing** | Closed comparable sales, adjustments, weights, exclusions, source records, price and condition sensitivity | Adjusted-sale ranges are **not** automatically calibrated confidence intervals |
@@ -81,7 +81,7 @@ Ascent is designed for a homeowner asking more than *“What is my house worth?�
 
 ### Research before you commit
 
-The [sales search](https://project-ascent-theta.vercel.app/sales) uses a dated, provenance-checked snapshot of **118,868 recorded transactions**, not an MLS feed. Its records currently reach **October 7, 2026** in DC and **September 24, 2026** in Maryland. It reads each search back as explicit filters and says which requests the data cannot answer, such as interior renovations, schools or active listings.
+The [sales search](https://project-ascent-theta.vercel.app/sales) uses versioned, provenance-checked public records. The original snapshot contains **118,868 transactions** through **October 7, 2026** in DC and **September 24, 2026** in Maryland. The search page shows the latest sale dates and publisher metadata for the selected release. It reads each search back as explicit filters and says which requests the data cannot answer, such as interior renovations, schools or active listings.
 
 The [buyer program screener](https://project-ascent-theta.vercel.app/programs) checks **10 published programs** across DC, Montgomery County and Prince George's County. It shows which requirements appear satisfied, unsatisfied or unknown, with administrator links. It does not submit applications, store answers or promise eligibility. Each program shows when its rules were checked. The Prince George’s programs were refreshed **November 28, 2026** using the county’s [program pages](https://www.princegeorgescountymd.gov/business/redevelopment-authority/first-time-home-buyer-assistance-programs/pathway-to-purchase) and [FY27 income table](https://www.princegeorgescountymd.gov/sites/default/files/media-document/AMI%20Limits%20-%20FY%2027.pdf). Verify current terms and funding with the administrator.
 
@@ -252,7 +252,7 @@ npm test
 npm run validate:valuation -- --check
 ```
 
-If you change the bundled DC/Maryland source snapshots, regenerate the sales index with `npm run datasets:sales-search` and commit the updated generated snapshot alongside your source changes. The snapshot consistency test will detect a mismatch.
+The recorded-sales page can use an independently versioned search release. See the [refresh runbook](docs/public-data-network.md#recorded-sales-search-releases) for permission checks, local review, activation and links that reproduce a specific release.
 
 The bundled DC/Maryland studios, fictional demo and deterministic calculations do **not** need RentCast, Groq or OpenAI keys. Local workspaces use SQLite under the ignored `.data/` directory. A production account workspace requires PostgreSQL, migrations, configured account services and the documented security controls.
 

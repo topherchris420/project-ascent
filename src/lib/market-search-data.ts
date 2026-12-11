@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
@@ -15,6 +15,12 @@ import {
   type SalesRecord,
   type SortOrder,
 } from './market-search';
+import {
+  ORIGINAL_SALES_VERSION,
+  readSalesRelease,
+  salesReleasePath,
+  type SalesSearchRelease,
+} from './sales-search-release';
 
 /**
  * Server-only: the /sales snapshot, one row per recorded sale with its address, built from the bundled DC, DC condo and
@@ -24,6 +30,7 @@ import {
 export const SALES_SNAPSHOT_DIR = join(process.cwd(), 'src', 'datasets', 'sales-search');
 export const SALES_SNAPSHOT_FILE = 'sales-search.json.gz';
 export const SALES_SNAPSHOT_PROVENANCE = 'sales-search.provenance.json';
+export const SALES_ACTIVE_VERSION_FILE = 'active-version.txt';
 
 export type SalesSnapshotProvenance = {
   datasetId: 'sales-search';
@@ -82,16 +89,39 @@ export function salesSnapshotProvenance() {
   return provenance;
 }
 
-let cache: { sales: SalesRecord[]; cities: string[]; zipsByMarket: Record<SalesMarket, Set<string>> } | undefined;
+type SalesIndex = {
+  sales: SalesRecord[];
+  cities: string[];
+  zipsByMarket: Record<SalesMarket, Set<string>>;
+  lastSale: SalesSnapshotProvenance['lastSale'];
+  release: SalesSearchRelease | null;
+  refreshedIds: Set<string>;
+};
+const indexes = new Map<string, SalesIndex>();
+const MAX_REFRESHED_INDEXES = 2;
 
-function salesIndex() {
-  if (cache) return cache;
+export function salesVersionExists(version: string) {
+  return (
+    version === ORIGINAL_SALES_VERSION ||
+    (/^r1-[a-f0-9]{64}$/.test(version) && existsSync(salesReleasePath(SALES_SNAPSHOT_DIR, version)))
+  );
+}
+
+export function activeSalesVersion() {
+  const path = join(SALES_SNAPSHOT_DIR, SALES_ACTIVE_VERSION_FILE);
+  if (!existsSync(path)) return ORIGINAL_SALES_VERSION;
+  const version = readFileSync(path, 'utf8').trim();
+  if (!salesVersionExists(version)) throw new Error('Active recorded-sales release is missing.');
+  return version;
+}
+
+function originalSales() {
   const { jsonSha256 } = salesSnapshotProvenance();
   const bytes = gunzipSync(readFileSync(join(SALES_SNAPSHOT_DIR, SALES_SNAPSHOT_FILE)));
   if (createHash('sha256').update(bytes).digest('hex') !== jsonSha256)
     throw new Error('The /sales snapshot does not match its provenance. Run: npm run datasets:sales-search');
   const rows = JSON.parse(bytes.toString('utf8')) as SnapshotRow[];
-  const sales = rows.map(
+  return rows.map(
     ([market, saleId, parcelId, soldOn, price, beds, baths, sqft, zip, address, city, county]): SalesRecord => ({
       market,
       saleId,
@@ -107,6 +137,17 @@ function salesIndex() {
       county,
     }),
   );
+}
+
+function salesIndex(version: string): SalesIndex {
+  const cached = indexes.get(version);
+  if (cached) return cached;
+  const { jsonSha256, lastSale } = salesSnapshotProvenance();
+  const release = version === ORIGINAL_SALES_VERSION ? null : readSalesRelease(SALES_SNAPSHOT_DIR, version, jsonSha256);
+  const sales = release
+    ? [...salesIndex(ORIGINAL_SALES_VERSION).sales, ...release.additions.map(({ sale }) => sale)]
+    : originalSales();
+  const latest = { ...lastSale };
   const zipsByMarket = Object.fromEntries(salesMarkets.map(market => [market, new Set<string>()])) as Record<
     SalesMarket,
     Set<string>
@@ -116,18 +157,45 @@ function salesIndex() {
     if (sale.zip) zipsByMarket[sale.market].add(sale.zip);
     if (sale.city) cities.add(sale.city);
   }
-  cache = { sales, cities: [...cities], zipsByMarket };
-  return cache;
+  for (const { sale } of release?.additions ?? []) {
+    if (sale.soldOn > latest[sale.market]) latest[sale.market] = sale.soldOn;
+  }
+  const index = {
+    sales,
+    cities: [...cities],
+    zipsByMarket,
+    lastSale: latest,
+    release,
+    refreshedIds: new Set(release?.additions.map(({ sale }) => sale.saleId)),
+  };
+  const refreshed = [...indexes.keys()].filter(key => key !== ORIGINAL_SALES_VERSION);
+  if (release && refreshed.length >= MAX_REFRESHED_INDEXES) indexes.delete(refreshed[0]);
+  indexes.set(version, index);
+  return index;
 }
 
-export function recordedSalesSources() {
+export function recordedSalesSources(version = activeSalesVersion()) {
   const { attribution, lastSale } = salesSnapshotProvenance();
-  return salesMarkets.map(market => ({ market, latestSale: lastSale[market], attribution: attribution[market] }));
+  const index = version === ORIGINAL_SALES_VERSION ? null : salesIndex(version);
+  return {
+    markets: salesMarkets.map(market => ({
+      market,
+      latestSale: index?.lastSale[market] ?? lastSale[market],
+      attribution: attribution[market],
+    })),
+    refresh: index?.release?.sources ?? null,
+  };
 }
 
-export function searchRecordedSales(query: string, sort: SortOrder = 'newest', page = 1) {
-  const index = salesIndex();
-  const { firstSale, lastSale } = salesSnapshotProvenance();
+export function searchRecordedSales(
+  query: string,
+  sort: SortOrder = 'newest',
+  page = 1,
+  version = activeSalesVersion(),
+) {
+  const index = salesIndex(version);
+  const { firstSale } = salesSnapshotProvenance();
+  const { lastSale } = index;
   const overall = salesMarkets
     .map(market => lastSale[market])
     .sort()
@@ -148,5 +216,9 @@ export function searchRecordedSales(query: string, sort: SortOrder = 'newest', p
         `${salesMarketLabels[market]} in Ascent’s records start ${longDay(firstSale[market])}; there are no earlier sales to show.`,
       );
   const summary = summarizeSales(index.sales, parsed.filters, latest, sort, page);
-  return { parsed, summary, snapshots: recordedSalesSources() };
+  const sources = recordedSalesSources(version);
+  const refreshedPage = new Set(
+    summary.rows.filter(sale => index.refreshedIds.has(sale.saleId)).map(sale => sale.saleId),
+  );
+  return { parsed, summary, snapshots: sources.markets, refresh: sources.refresh, refreshedPage };
 }

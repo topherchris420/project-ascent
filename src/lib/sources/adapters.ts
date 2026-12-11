@@ -129,6 +129,55 @@ export const dcSalesAdapter: SourceAdapter<ParcelScope | AfterScope, Row> = {
   },
 };
 
+export type SalesRefreshScope = { after: string; before: string };
+
+function checkSalesScope({ after, before }: SalesRefreshScope) {
+  if (!DAY.test(after) || !DAY.test(before) || isoDay(after) !== after || isoDay(before) !== before || before <= after)
+    throw new Error('Invalid sales refresh date range.');
+}
+
+/** Includes unqualified rows so the search build can detect same-day, shared-price transfers. */
+export const dcSearchSalesAdapter: SourceAdapter<SalesRefreshScope, Row> = {
+  ...dcSalesAdapter,
+  use: 'display',
+  describe: ({ after, before }) => `DC property sales after ${after} and before ${before}`,
+  publication: {
+    url: `${endpoint('dc-property-sales')}/iteminfo?f=json`,
+    parse(body) {
+      const { licenseInfo } = JSON.parse(body) as { licenseInfo?: string };
+      if (!/https:\/\/creativecommons\.org(?::443)?\/licenses\/by\/4\.0\//i.test(licenseInfo ?? ''))
+        throw new Error('DC property sales metadata did not confirm CC BY 4.0.');
+      return null;
+    },
+  },
+  request(scope, page, pageSize) {
+    checkSalesScope(scope);
+    return arcgisUrl(
+      endpoint('dc-property-sales'),
+      {
+        where: `SALE_PRICE > 0 AND SALE_DATE > date '${scope.after}' AND SALE_DATE < date '${scope.before}'`,
+        outFields: DC_SALE_FIELDS.join(','),
+        orderByFields: 'OBJECTID',
+      },
+      page,
+      pageSize,
+    );
+  },
+  parse(body, pageSize) {
+    const page = arcgisRows(body, pageSize);
+    if (page.more && page.rows.length !== pageSize)
+      throw new Error('DC returned a short page with more results. The next offset would skip records.');
+    return page;
+  },
+  validate(row, scope) {
+    const day = isoDay(row.SALE_DATE);
+    if (!day || day <= scope.after || day >= scope.before) return 'out-of-range or invalid sale date';
+    if (!DC_PARCEL.test(dcParcel(row.SSL))) return 'invalid lot identifier';
+    const price = finite(row.SALE_PRICE);
+    return price === null || price <= 0 ? 'missing or invalid price' : null;
+  },
+};
+
 const DC_TAX_FIELDS = publicSource('dc-tax-extract').fields.requested;
 /** The tax extract row for one lot: assessment, annual tax and the most recent sale with its deed date. */
 export const dcTaxExtractAdapter: SourceAdapter<ParcelScope, Row> = {
@@ -405,6 +454,82 @@ export const mdSdatAdapter: SourceAdapter<ParcelScope | AfterScope, Row> = {
       );
     }
     return out;
+  },
+};
+
+const MD_COUNTY = 'jurisdiction_code_mdp_field_jurscode';
+const MD_TRANSFER_SEGMENTS = [
+  [SDAT.date1, SDAT.price1, SDAT.conveyed1],
+  [SDAT.date2, SDAT.price2, 'sales_segment_2_how_conveyed_ind_sdat_field_107'],
+  [
+    'sales_segment_3_transfer_date_yyyy_mm_dd_sdat_field_129',
+    'sales_segment_3_consideration_sdat_field_130',
+    'sales_segment_3_how_conveyed_ind_sdat_field_127',
+  ],
+] as const;
+const MD_SEARCH_FIELDS = [SDAT.account, MD_COUNTY, ...MD_TRANSFER_SEGMENTS.flat()];
+
+/** Uses all three transfer slots and requests neither assessments nor owner information. */
+export const mdSearchSalesAdapter: SourceAdapter<SalesRefreshScope, Row> = {
+  sourceId: mdSdatAdapter.sourceId,
+  use: 'display',
+  fields: MD_SEARCH_FIELDS,
+  describe: ({ after, before }) => `Montgomery and Prince George’s transfers after ${after} and before ${before}`,
+  publication: {
+    url: sdatPublication.url,
+    verifyUnchanged: true,
+    parse(body) {
+      const metadata = JSON.parse(body) as { id?: string; licenseId?: string; rowsUpdatedAt?: number };
+      if (metadata.id !== 'ed4q-f8tm' || metadata.licenseId !== 'PUBLIC_DOMAIN')
+        throw new Error('Maryland SDAT metadata did not confirm the dataset and its Public Domain license.');
+      const published = isoTime(metadata.rowsUpdatedAt);
+      if (!published) throw new Error('Maryland SDAT metadata has no publication timestamp.');
+      return published;
+    },
+  },
+  request(scope, page, pageSize) {
+    checkSalesScope(scope);
+    const after = scope.after.replaceAll('-', '.');
+    const before = scope.before.replaceAll('-', '.');
+    const dates = MD_TRANSFER_SEGMENTS.map(([date]) => `(${date} > '${after}' AND ${date} < '${before}')`);
+    return socrataUrl(
+      endpoint('md-sdat-assessments'),
+      {
+        $select: MD_SEARCH_FIELDS.join(','),
+        $where: `${MD_COUNTY} in ('MONT','PRIN') AND (${dates.join(' OR ')})`,
+        $order: SDAT.account,
+      },
+      page,
+      pageSize,
+    );
+  },
+  parse: socrataRows,
+  validate(row) {
+    if (!MD_ACCOUNT.test(text(row[SDAT.account]))) return 'invalid account identifier';
+    return row[MD_COUNTY] === 'MONT' || row[MD_COUNTY] === 'PRIN' ? null : 'outside covered counties';
+  },
+  normalize(row, { observedAt, published, scope }) {
+    const parcelId = text(row[SDAT.account]);
+    const transfers: Observation[] = [];
+    for (const [dateField, priceField, conveyanceField] of MD_TRANSFER_SEGMENTS) {
+      const day = text(row[dateField]).replaceAll('.', '-');
+      if (!DAY.test(day) || isoDay(day) !== day || day <= scope.after || day >= scope.before) continue;
+      transfers.push(
+        observation({
+          sourceId: mdSdatAdapter.sourceId,
+          kind: 'recorded-transfer',
+          parcelId,
+          identity: `${parcelId}:${day}`,
+          values: {
+            price: finite(row[priceField]),
+            qualified: text(row[conveyanceField]) === 'Private arms-length transfer, Improved (1)',
+            county: text(row[MD_COUNTY]),
+          },
+          dates: { transaction: day, recorded: null, effective: null, published, observed: observedAt },
+        }),
+      );
+    }
+    return transfers;
   },
 };
 
