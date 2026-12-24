@@ -14,7 +14,11 @@ import {
   propertyProviderActionSchema,
   propertyProviderPolicy,
 } from '../src/lib/property-provider-service';
-import { FixturePropertyProvider, FIXTURE_PROPERTY_ADDRESS } from '../src/lib/providers/fixture-property';
+import {
+  FixturePropertyProvider,
+  FIXTURE_PROPERTY_ADDRESS,
+  FIXTURE_PROPERTY_AS_OF,
+} from '../src/lib/providers/fixture-property';
 import {
   PropertyProviderError,
   type PropertyDataProvider,
@@ -154,12 +158,16 @@ test('production also withholds cached records and frozen CMA outputs approved o
     { action: 'searchProperties', query: { zipCode: '22207' } },
     mock.provider,
   );
+  const beforeSave = Date.now();
   const saved = (await executePropertyProviderAction(account.user, {
     action: 'saveCma',
     subjectId: 'fixture-property-1',
     fixture: false,
     omitUnobservedCondition: true,
-  })) as { result: { cma: { id: string } } };
+  })) as { result: { cma: { id: string; createdAt: string; result: { asOf: string } } } };
+  assert.equal(saved.result.cma.result.asOf, saved.result.cma.createdAt);
+  assert.ok(Date.parse(saved.result.cma.createdAt) >= beforeSave);
+  assert.ok(Date.parse(saved.result.cma.createdAt) <= Date.now());
   const workspace = await getWorkspace(account.user.tenantId),
     previous = process.env.NODE_ENV;
   try {
@@ -233,6 +241,7 @@ test('fixture supports property, listing, valuation, market, closed-sale CMA, re
     query: { zipCode: '22207' },
     fixture: true,
   });
+  const beforeSave = Date.now();
   const saved = (await executePropertyProviderAction(account.user, {
     action: 'saveCma',
     subjectId: 'fixture-property-1',
@@ -242,7 +251,9 @@ test('fixture supports property, listing, valuation, market, closed-sale CMA, re
     result: {
       cma: {
         id: string;
+        createdAt: string;
         result: {
+          asOf: string;
           comps: unknown[];
           inputSnapshot: { subject: { condition?: number; listedAt?: string; dom?: number } };
           assumptions: { conditionValue: number };
@@ -250,7 +261,10 @@ test('fixture supports property, listing, valuation, market, closed-sale CMA, re
       };
     };
   };
-  assert.ok(saved.result.cma.result.comps.length >= 3);
+  assert.equal(saved.result.cma.result.comps.length, 6);
+  assert.equal(saved.result.cma.result.asOf, FIXTURE_PROPERTY_AS_OF);
+  assert.ok(Date.parse(saved.result.cma.createdAt) >= beforeSave);
+  assert.ok(Date.parse(saved.result.cma.createdAt) <= Date.now());
   assert.equal(saved.result.cma.result.assumptions.conditionValue, 0);
   assert.equal(saved.result.cma.result.inputSnapshot.subject.condition, undefined);
   assert.equal(saved.result.cma.result.inputSnapshot.subject.listedAt, undefined);
@@ -267,6 +281,17 @@ test('fixture supports property, listing, valuation, market, closed-sale CMA, re
     calculateCma(frozen.inputSnapshot!.subject, frozen.inputSnapshot!.candidates, frozen.assumptions, frozen.asOf)
       .calculationHash,
     frozen.calculationHash,
+  );
+  // Reproduce the December failure using the same frozen records and unchanged age gate.
+  assert.equal(frozen.assumptions.maxAgeDays, 180);
+  assert.equal(
+    calculateCma(
+      frozen.inputSnapshot!.subject,
+      frozen.inputSnapshot!.candidates,
+      frozen.assumptions,
+      '2026-12-24T14:03:00.000Z',
+    ).comps.length,
+    5,
   );
   const status = await getPropertyProviderSnapshot(account.user);
   assert.equal(status.usage.tenantRequests, 0);
