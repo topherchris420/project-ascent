@@ -64,6 +64,8 @@ test('RentCast-shaped fixture: address to recorded-sales CMA, benchmark, ZIP con
   const state = await (await page.request.get('/api/workspace')).json();
   const cma = state.workspace.cmas.at(-1);
   expect(cma.result.comps).toHaveLength(6);
+  expect(cma.result.asOf).toBe('2026-10-01T12:00:00.000Z');
+  await expect(page.getByText('Fictional practice analysis date: 10/1/2026')).toBeVisible();
   expect(cma.result.assumptions.conditionValue).toBe(0);
   expect(cma.result.inputSnapshot.subject.condition).toBeUndefined();
   expect(cma.result.inputSnapshot.candidates.every((p: { status: string }) => p.status === 'sold')).toBe(true);
