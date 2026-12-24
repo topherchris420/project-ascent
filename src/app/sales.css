@@ -130,13 +130,119 @@
   list-style: none;
 }
 .sales-chips li {
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--ui-surface-muted);
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
+}
+/* The remove control fills the chip's rounded end, a full-height touch target. */
+.sales-chips li a {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: -4px -14px -4px 0;
+  border-radius: 999px;
+  color: var(--muted);
+}
+.sales-chips li a:hover {
+  background: var(--ui-tint);
+  color: var(--ink);
+}
+.sales-refine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.sales-refine nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.sales-refine span {
+  margin-right: 4px;
+  color: var(--muted);
+}
+.sales-refine a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sales-refine a:hover {
+  border-color: #1a171466;
+}
+.sales-refine a[aria-current='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ui-on-primary);
+}
+.sales-suggestions {
+  margin-top: 20px;
+}
+.sales-suggestions h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+.sales-suggestions ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sales-suggestions a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.sales-suggestions a:hover {
+  border-color: #1a171466;
+}
+.sales-suggestions strong {
+  font-weight: 500;
+}
+.sales-suggestions span {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sales-breakdown tbody th a {
+  display: inline-block;
+  margin: -6px 0;
+  padding: 6px 0;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ui-line-strong);
+  text-underline-offset: 3px;
+}
+.sales-breakdown tbody th a:hover {
+  text-decoration-color: currentColor;
+}
+#sales-readback-title {
+  scroll-margin-top: 5rem;
 }
 .sales-ignored ul,
 .sales-limits ul {

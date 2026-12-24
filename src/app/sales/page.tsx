@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { notFound, redirect } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import {
   activeSalesVersion,
   recordedSalesSources,
@@ -21,6 +22,7 @@ import {
   type SalesRecord,
   type SortOrder,
 } from '@/lib/market-search';
+import type { GroupKind } from '@/lib/sales-refine';
 import { displayDcAddress } from '@/lib/address-format';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import '../pricing-studio.css';
@@ -74,7 +76,36 @@ function Unrecorded({ phone }: { phone: string }) {
   );
 }
 
-function Breakdown({ title, groups, caption }: { title: string; groups: SalesGroup[]; caption?: string }) {
+/** One changed filter: an ordinary link, so it can be shared, opened in a tab and used without JavaScript. */
+function RefineLink({
+  href,
+  children,
+  ...rest
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
+  'aria-label'?: string;
+  'aria-current'?: 'true';
+}) {
+  return (
+    <Link href={href} prefetch={false} rel="nofollow" {...rest}>
+      {children}
+    </Link>
+  );
+}
+
+function Breakdown({
+  title,
+  groups,
+  caption,
+  hrefOf,
+}: {
+  title: string;
+  groups: SalesGroup[];
+  caption?: string;
+  hrefOf: (group: SalesGroup) => string | null;
+}) {
   if (!groups.length) return null;
   const most = Math.max(...groups.map(group => group.count));
   return (
@@ -94,22 +125,25 @@ function Breakdown({ title, groups, caption }: { title: string; groups: SalesGro
           </tr>
         </thead>
         <tbody>
-          {groups.map(group => (
-            <tr key={group.key}>
-              <th scope="row">{group.label}</th>
-              <td>
-                <span className="sales-count">
-                  <span className="sales-bar" aria-hidden="true">
-                    <span style={{ width: `${Math.max(2, (group.count / most) * 100)}%` }} />
+          {groups.map(group => {
+            const href = hrefOf(group);
+            return (
+              <tr key={group.key}>
+                <th scope="row">{href ? <RefineLink href={href}>{group.label}</RefineLink> : group.label}</th>
+                <td>
+                  <span className="sales-count">
+                    <span className="sales-bar" aria-hidden="true">
+                      <span style={{ width: `${Math.max(2, (group.count / most) * 100)}%` }} />
+                    </span>
+                    <span>{group.count.toLocaleString('en-US')}</span>
                   </span>
-                  <span>{group.count.toLocaleString('en-US')}</span>
-                </span>
-              </td>
-              <td className="num">
-                {group.medianPrice === null ? <span className="sales-muted">Too few</span> : usd(group.medianPrice)}
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td className="num">
+                  {group.medianPrice === null ? <span className="sales-muted">Too few</span> : usd(group.medianPrice)}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </section>
@@ -146,6 +180,15 @@ export default async function SalesSearchPage({
   const summary = result?.summary;
   const hrefFor = (order: SortOrder, pageNumber = 1) =>
     `/sales?${queryParams(query, version, order, pageNumber)}#sales-list-title`;
+  /** A changed search starts at its read-back, where the visitor can check what it now covers. */
+  const refineHref = (text: string) => `/sales?${queryParams(text, version, sort)}#sales-readback-title`;
+  const groupHref = (kind: GroupKind) => (group: SalesGroup) => {
+    // A row holding every sale would only reload the same results.
+    const text = result && group.count < result.summary.count ? result.groupQuery(kind, group.key) : null;
+    return text && refineHref(text);
+  };
+  const sizesUnknown =
+    result !== null && result.summary.count > 0 && result.parsed.filters.markets.includes('maryland');
   const offset = summary ? (summary.page - 1) * MAX_ROWS : 0;
   const pagination = summary && summary.pageCount > 1 && (
     <nav className="sales-pagination" aria-label="Sales result pages">
@@ -220,12 +263,52 @@ export default async function SalesSearchPage({
         {result && summary && (
           <>
             <section className="sales-readback" aria-labelledby="sales-readback-title">
-              <h2 id="sales-readback-title">How Ascent read “{result.parsed.query}”</h2>
+              <h2 id="sales-readback-title" tabIndex={-1}>
+                How Ascent read “{result.parsed.query}”
+              </h2>
               <ul className="sales-chips">
-                {result.parsed.readBack.map(line => (
-                  <li key={line}>{line}</li>
-                ))}
+                {result.chips.map(({ kind, label }) => {
+                  const without = result.refine.remove[kind];
+                  return (
+                    <li key={kind}>
+                      {label}
+                      {without && (
+                        <RefineLink href={refineHref(without)} aria-label={`Remove filter: ${label}`}>
+                          <X size={16} aria-hidden="true" />
+                        </RefineLink>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
+              {(result.refine.windows.length > 0 || result.refine.prices.length > 0) && (
+                <div className="sales-refine">
+                  {result.refine.windows.length > 0 && (
+                    <nav aria-label="Change how far back to look">
+                      <span>Look back</span>
+                      {result.refine.windows.map(option => (
+                        <RefineLink
+                          key={option.label}
+                          href={refineHref(option.query)}
+                          aria-current={option.current ? 'true' : undefined}
+                        >
+                          {option.label}
+                        </RefineLink>
+                      ))}
+                    </nav>
+                  )}
+                  {result.refine.prices.length > 0 && (
+                    <nav aria-label="Change the price">
+                      <span>Price</span>
+                      {result.refine.prices.map(option => (
+                        <RefineLink key={option.label} href={refineHref(option.query)}>
+                          {option.label}
+                        </RefineLink>
+                      ))}
+                    </nav>
+                  )}
+                </div>
+              )}
               {result.parsed.ignored.length > 0 && (
                 <div className="sales-ignored">
                   <h3>Not searched</h3>
@@ -240,6 +323,11 @@ export default async function SalesSearchPage({
                     ))}
                   </ul>
                 </div>
+              )}
+              {sizesUnknown && (
+                <p className="sales-note">
+                  Maryland results include homes of every size: those records have no bedroom or bathroom counts.
+                </p>
               )}
               {result.parsed.notes.map(note => (
                 <p key={note} className="sales-note">
@@ -297,27 +385,51 @@ export default async function SalesSearchPage({
                 <p className="sales-empty">
                   {result.parsed.filters.markets.length === 0
                     ? 'No covered sales can be searched with these filters. Check the coverage notes above or try an example search.'
-                    : 'No recorded sales match. Widen the price, drop a filter or try a longer window, such as “in the last 2 years”.'}
+                    : `No recorded sales match.${result.suggestions.length ? '' : ' Widen the price, drop a filter or try a longer window, such as “in the last 2 years”.'}`}
                 </p>
+              )}
+              {result.suggestions.length > 0 && (
+                <div className="sales-suggestions">
+                  <h3>{summary.count === 0 ? 'Searches that do find sales' : 'Change one thing to see more sales'}</h3>
+                  <ul>
+                    {result.suggestions.map(option => (
+                      <li key={option.query}>
+                        <RefineLink href={refineHref(option.query)}>
+                          <strong>{option.label}</strong>
+                          <span>
+                            {option.count.toLocaleString('en-US')} {option.count === 1 ? 'sale' : 'sales'}
+                          </span>
+                        </RefineLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </section>
 
             {summary.count > 0 && (
               <div className="sales-breakdowns">
-                <Breakdown title="By price" groups={summary.byPriceBand} />
-                <Breakdown title="By month sold" groups={summary.byMonth} />
+                <Breakdown title="By price" groups={summary.byPriceBand} hrefOf={groupHref('price')} />
+                <Breakdown title="By month sold" groups={summary.byMonth} hrefOf={groupHref('month')} />
                 <Breakdown
                   title="By bedrooms"
                   groups={summary.byBedrooms}
+                  hrefOf={groupHref('beds')}
                   caption={
                     summary.byMarket.some(group => group.key === 'maryland')
                       ? 'DC sales only: Maryland records carry no bedroom counts.'
                       : undefined
                   }
                 />
-                {summary.byMarket.length > 1 && <Breakdown title="By record set" groups={summary.byMarket} />}
+                {summary.byMarket.length > 1 && (
+                  <Breakdown title="By record set" groups={summary.byMarket} hrefOf={groupHref('market')} />
+                )}
                 {summary.byZip.length > 1 && (
-                  <Breakdown title={`By ZIP code (${MAX_ZIP_GROUPS} busiest)`} groups={summary.byZip} />
+                  <Breakdown
+                    title={`By ZIP code (${MAX_ZIP_GROUPS} busiest)`}
+                    groups={summary.byZip}
+                    hrefOf={groupHref('zip')}
+                  />
                 )}
               </div>
             )}
