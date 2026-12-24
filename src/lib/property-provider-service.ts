@@ -9,7 +9,7 @@ import { ensurePlatform, hasVerifiedLicense } from './platform';
 import { appendAudit } from './service';
 import { recordProductAction } from './product';
 import { RentCastProvider } from './providers/rentcast';
-import { FixturePropertyProvider } from './providers/fixture-property';
+import { FixturePropertyProvider, FIXTURE_PROPERTY_AS_OF } from './providers/fixture-property';
 import { buildProviderCmaInputs } from './providers/normalize-property';
 import { consolidateProviderRecords, type ProviderRecordEntry } from './providers/record-quality';
 import {
@@ -793,7 +793,9 @@ async function saveProviderCma(
       : new Date(
           Math.min(Date.parse(policy!.expiresAt), Date.parse(observedAt) + policy!.retentionHours * 3600000),
         ).toISOString();
-    const asOf = new Date().toISOString(),
+    const savedAt = new Date().toISOString(),
+      // Synthetic sales belong to a frozen practice scenario; live records still use the actual analysis time.
+      asOf = input.fixture ? FIXTURE_PROPERTY_AS_OF : savedAt,
       normalized = buildProviderCmaInputs(subject, candidates, {
         sourceId: source,
         asOf,
@@ -876,14 +878,14 @@ async function saveProviderCma(
       id: randomUUID(),
       name: `${input.fixture ? 'SYNTHETIC DEMO — ' : ''}Provider evidence CMA`,
       propertyId: result.subjectId,
-      createdAt: asOf,
+      createdAt: savedAt,
       result,
       providerContext: {
         normalizationWarnings: normalized.warnings,
         incomplete: normalized.incomplete,
         recordIds: [...new Set([subject.id, ...candidates.map(candidate => candidate.id)])],
       },
-      release: assessValuationRelease(result, { sources: workspace.sources, now: asOf }),
+      release: assessValuationRelease(result, { sources: workspace.sources, now: savedAt }),
     };
     workspace.cmas.push(cma);
     appendAudit(

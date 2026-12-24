@@ -585,6 +585,9 @@ export function PropertyResearchView({
             </p>
             {saved && (
               <div className="provider-cma-result">
+                <p className="fine">
+                  {fixture ? 'Fictional practice analysis date' : 'Analysis date'}: {when(saved.result.asOf)}
+                </p>
                 <div className="metrics-grid">
                   <article className="metric">
                     <span>Ascent deterministic estimate</span>
