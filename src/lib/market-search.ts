@@ -40,6 +40,8 @@ export type SalesFilters = {
 export type ParsedSalesQuery = {
   query: string;
   filters: SalesFilters;
+  /** The record sets the question covers before a room filter leaves out Maryland, which has no room counts. */
+  askedMarkets: SalesMarket[];
   /** Each applied filter in plain words, in the order a reader would check them. */
   readBack: string[];
   /** Words that name something these records cannot be searched by, with the reason. */
@@ -504,6 +506,7 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
   const asksRooms = [filters.minBeds, filters.maxBeds, filters.minBaths, filters.maxBaths].some(
     value => value !== null,
   );
+  const askedMarkets = filters.markets;
   if (asksRooms && filters.markets.includes('maryland'))
     notes.push('Maryland records do not include bedrooms or bathrooms, so Maryland is left out when you ask for them.');
   if (asksRooms) filters.markets = filters.markets.filter(market => market !== 'maryland');
@@ -532,7 +535,7 @@ export function parseSalesQuery(input: string, places: SalesPlaces, latestSale: 
         'Not recognized as a place, price, size or date in these records. DC neighborhoods are not named in the records; use a ZIP code.',
     });
 
-  return { query, filters, readBack: describeFilters(filters, latestSale), ignored, notes };
+  return { query, filters, askedMarkets, readBack: describeFilters(filters, latestSale), ignored, notes };
 }
 
 type SalesWindow = { since: string | null; until: string };
@@ -542,30 +545,36 @@ export function salesWindow(filters: SalesFilters, latestSale: string): SalesWin
   return { since: shiftMonths(latestSale, filters.months), until: latestSale };
 }
 
-/** Each applied filter in plain words. */
-export function describeFilters(filters: SalesFilters, latestSale: string) {
-  const lines: string[] = [];
-  lines.push(
+export type FilterKind = 'markets' | 'zips' | 'cities' | 'counties' | 'price' | 'beds' | 'baths' | 'area' | 'window';
+
+/** Each applied filter in plain words, in the order a reader would check them. */
+export function filterChips(filters: SalesFilters, latestSale: string) {
+  const chips: { kind: FilterKind; label: string }[] = [];
+  const add = (kind: FilterKind, label: string) => chips.push({ kind, label });
+  add(
+    'markets',
     filters.markets.length
       ? `Recorded sales of ${filters.markets.map(market => salesMarketLabels[market]).join(', ')}`
       : 'No covered records match these words',
   );
-  if (filters.zips.length) lines.push(`ZIP ${filters.zips.join(' or ')}`);
+  if (filters.zips.length) add('zips', `ZIP ${filters.zips.join(' or ')}`);
   // With DC also searched, say that a Maryland place limits only the Maryland sales.
   const where = filters.markets.some(market => market !== 'maryland') ? 'Maryland sales in' : 'In';
   if (filters.cities.length)
-    lines.push(
+    add(
+      'cities',
       `${where} ${filters.cities.map(city => city.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())).join(' or ')}`,
     );
   if (filters.counties.length)
-    lines.push(`${where} ${filters.counties.map(county => countyLabels[county]).join(' or ')}`);
+    add('counties', `${where} ${filters.counties.map(county => countyLabels[county]).join(' or ')}`);
   if (filters.minPrice !== null && filters.maxPrice !== null)
-    lines.push(`Sold for ${usd(filters.minPrice)} to ${usd(filters.maxPrice)}`);
-  else if (filters.maxPrice !== null) lines.push(`Sold for ${usd(filters.maxPrice)} or less`);
-  else if (filters.minPrice !== null) lines.push(`Sold for ${usd(filters.minPrice)} or more`);
-  if (filters.minBeds === 0 && filters.maxBeds === 0) lines.push('Studios (no bedroom)');
+    add('price', `Sold for ${usd(filters.minPrice)} to ${usd(filters.maxPrice)}`);
+  else if (filters.maxPrice !== null) add('price', `Sold for ${usd(filters.maxPrice)} or less`);
+  else if (filters.minPrice !== null) add('price', `Sold for ${usd(filters.minPrice)} or more`);
+  if (filters.minBeds === 0 && filters.maxBeds === 0) add('beds', 'Studios (no bedroom)');
   else if (filters.minBeds !== null)
-    lines.push(
+    add(
+      'beds',
       filters.maxBeds === filters.minBeds
         ? `Exactly ${filters.minBeds} bedroom${filters.minBeds === 1 ? '' : 's'}`
         : filters.maxBeds !== null
@@ -573,30 +582,36 @@ export function describeFilters(filters: SalesFilters, latestSale: string) {
           : `${filters.minBeds}+ bedrooms`,
     );
   if (filters.minBaths !== null && filters.maxBaths !== null)
-    lines.push(
+    add(
+      'baths',
       filters.minBaths === filters.maxBaths
         ? `Exactly ${filters.minBaths} bathroom${filters.minBaths === 1 ? '' : 's'}`
         : `${filters.minBaths} to ${filters.maxBaths} bathrooms`,
     );
-  else if (filters.minBaths !== null) lines.push(`${filters.minBaths}+ bathrooms`);
-  else if (filters.maxBaths !== null) lines.push(`At most ${filters.maxBaths} bathrooms`);
+  else if (filters.minBaths !== null) add('baths', `${filters.minBaths}+ bathrooms`);
+  else if (filters.maxBaths !== null) add('baths', `At most ${filters.maxBaths} bathrooms`);
   if (filters.minSqft !== null && filters.maxSqft !== null)
-    lines.push(
+    add(
+      'area',
       `${filters.minSqft.toLocaleString('en-US')}–${filters.maxSqft.toLocaleString('en-US')} sq ft of recorded living area`,
     );
   else if (filters.minSqft !== null)
-    lines.push(`At least ${filters.minSqft.toLocaleString('en-US')} sq ft of recorded living area`);
+    add('area', `At least ${filters.minSqft.toLocaleString('en-US')} sq ft of recorded living area`);
   else if (filters.maxSqft !== null)
-    lines.push(`At most ${filters.maxSqft.toLocaleString('en-US')} sq ft of recorded living area`);
+    add('area', `At most ${filters.maxSqft.toLocaleString('en-US')} sq ft of recorded living area`);
   const window = salesWindow(filters, latestSale);
-  if (filters.since) lines.push(`Sold ${longDay(filters.since)} – ${longDay(window.until)}`);
-  else if (filters.until) lines.push(`Sold through ${longDay(window.until)}, using all earlier records available`);
+  if (filters.since) add('window', `Sold ${longDay(filters.since)} – ${longDay(window.until)}`);
+  else if (filters.until) add('window', `Sold through ${longDay(window.until)}, using all earlier records available`);
   else
-    lines.push(
+    add(
+      'window',
       `Sold in the ${filters.months === 12 ? '12 months' : filters.months === 1 ? 'month' : `${filters.months} months`} up to the latest recorded sale (${longDay(latestSale)})`,
     );
-  return lines;
+  return chips;
 }
+
+export const describeFilters = (filters: SalesFilters, latestSale: string) =>
+  filterChips(filters, latestSale).map(chip => chip.label);
 
 export const longDay = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {

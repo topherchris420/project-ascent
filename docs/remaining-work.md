@@ -2,6 +2,12 @@
 
 # Remaining work and production gates
 
+## December 24: tappable sales-search filters
+
+Delivered on `/sales`: each filter in the read-back can be removed, the time window and price can be changed in one tap, and breakdown rows open the sales they counted. A search with fewer than 5 matches offers up to three changes that find more, each with its count. "3 bedroom houses in Bethesda" previously ended at zero because Maryland records have no room counts; it now offers the same search for homes of every size. Every option is a plain link holding an English question that the parser reads back to exactly the intended filters. `sales-refine.ts`, `tests/sales-refine.test.ts`.
+
+Still open: DC neighborhood names, which the records do not contain, and townhouse versus detached filtering.
+
 ## October 30: free homeowner tools for searching sales, buyer programs and closing taxes
 
 Delivered, all free and without an account:

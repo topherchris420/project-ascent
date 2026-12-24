@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import {
   describeFilters,
+  filterChips,
+  matchesSale,
   longDay,
   parseSalesQuery,
   salesMarketLabels,
@@ -15,6 +17,7 @@ import {
   type SalesRecord,
   type SortOrder,
 } from './market-search';
+import { groupQuery, refineSearch, suggestSearches, type GroupKind } from './sales-refine';
 import {
   ORIGINAL_SALES_VERSION,
   readSalesRelease,
@@ -200,14 +203,19 @@ export function searchRecordedSales(
     .map(market => lastSale[market])
     .sort()
     .at(-1)!;
-  const parsed = parseSalesQuery(query, { marylandCities: index.cities, zipsByMarket: index.zipsByMarket }, overall);
-  // Relative windows end at the newest sale in the markets actually searched, so a later DC snapshot does not
-  // quietly shorten a Maryland-only window.
-  const latest =
-    parsed.filters.markets
-      .map(market => lastSale[market])
-      .sort()
-      .at(-1) ?? overall;
+  const places = { marylandCities: index.cities, zipsByMarket: index.zipsByMarket };
+  const read = (text: string) => {
+    const parsed = parseSalesQuery(text, places, overall);
+    // Relative windows end at the newest sale in the markets actually searched, so a later DC snapshot does not
+    // quietly shorten a Maryland-only window.
+    const latest =
+      parsed.filters.markets
+        .map(market => lastSale[market])
+        .sort()
+        .at(-1) ?? overall;
+    return { parsed, latest };
+  };
+  const { parsed, latest } = read(query);
   if (latest !== overall) parsed.readBack = describeFilters(parsed.filters, latest);
   const window = salesWindow(parsed.filters, latest);
   for (const market of parsed.filters.markets)
@@ -220,5 +228,28 @@ export function searchRecordedSales(
   const refreshedPage = new Set(
     summary.rows.filter(sale => index.refreshedIds.has(sale.saleId)).map(sale => sale.saleId),
   );
-  return { parsed, summary, snapshots: sources.markets, refresh: sources.refresh, refreshedPage };
+  const countFor = (text: string) => {
+    const other = read(text);
+    const otherWindow = salesWindow(other.parsed.filters, other.latest);
+    return index.sales.reduce((n, sale) => n + Number(matchesSale(sale, other.parsed.filters, otherWindow)), 0);
+  };
+  return {
+    parsed,
+    summary,
+    snapshots: sources.markets,
+    refresh: sources.refresh,
+    refreshedPage,
+    chips: filterChips(parsed.filters, latest),
+    refine: refineSearch(parsed, places, overall),
+    suggestions: suggestSearches(parsed, places, overall, summary.count, countFor),
+    groupQuery: (kind: GroupKind, key: string) => {
+      const text = groupQuery(kind, key, parsed, summary.window, places, overall);
+      if (!text || kind === 'month') return text;
+      const next = read(text);
+      const moved = salesWindow(next.parsed.filters, next.latest);
+      return moved.since === window.since && moved.until === window.until
+        ? text
+        : groupQuery(kind, key, parsed, summary.window, places, overall, true);
+    },
+  };
 }

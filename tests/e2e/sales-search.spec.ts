@@ -142,3 +142,47 @@ test('the film stays pinned while current search and pagination use the refreshe
   await expect(page.getByRole('heading', { name: 'This page isn’t here.', exact: true })).toBeVisible();
   await expect(salesTable(page)).toHaveCount(0);
 });
+
+test('a dead end offers searches that find sales, with counts that hold', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/sales?dataset=original&q=3+bedroom+houses+in+Bethesda');
+  await expect(page.getByRole('heading', { name: 'Searches that do find sales' })).toBeVisible();
+  await accessible(page);
+  const option = page.getByRole('link', { name: /Homes of every size, without the room filter/ });
+  const count = (await option.innerText()).match(/([\d,]+) sales/)![1];
+  await option.click();
+  await expect(
+    page.getByRole('heading', { name: 'How Ascent read “houses in Bethesda last 12 months”' }),
+  ).toBeInViewport();
+  await expect(page.locator('.sales-tiles dd').first()).toHaveText(count);
+  await expect(page.getByText(/Maryland results include homes of every size/)).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveValue('houses in Bethesda last 12 months');
+  expect(new URL(page.url()).searchParams.get('dataset')).toBe('original');
+});
+
+test('filters are changed by tapping, and Back restores the earlier search', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`${DC_CONDOS}&sort=price-low`);
+  const remove = page.getByRole('link', { name: 'Remove filter: Exactly 2 bedrooms' });
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+  await expect(page.getByText('ZIP 20009', { exact: true })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('sort')).toBe('price-low');
+
+  const lookBack = page.getByRole('navigation', { name: 'Change how far back to look' });
+  await expect(lookBack.getByRole('link', { name: '6 months' })).toHaveAttribute('aria-current', 'true');
+  await lookBack.getByRole('link', { name: '2 years' }).click();
+  await expect(lookBack.getByRole('link', { name: '2 years' })).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('link', { name: 'Up to $800,000' }).click();
+  await expect(page.getByText('Sold for $800,000 or less')).toBeVisible();
+
+  const band = page.getByRole('row').filter({ has: page.getByRole('link', { name: '$300k–$500k' }) });
+  const count = (await band.getByRole('cell').first().innerText()).trim();
+  await band.getByRole('link').click();
+  await expect(page.getByText('Sold for $300,000 to $499,999')).toBeVisible();
+  await expect(page.locator('.sales-tiles dd').first()).toHaveText(count);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await accessible(page);
+  await page.goBack();
+  await expect(page.getByText('Sold for $800,000 or less')).toBeVisible();
+});
