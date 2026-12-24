@@ -2,70 +2,61 @@
 
 # ascent.
 
-**Start with recorded sales. Follow the evidence to a decision you can explain.**
+**See the evidence behind a home's value.**
 
-Ascent is a **free, open-source home decision studio** for buyers, homeowners and sellers in **Washington, DC and Montgomery / Prince George's counties, Maryland**. Explore recorded sales, check homebuyer assistance rules, inspect the evidence behind a home estimate, and compare the financial consequences of your next move.
+Ascent is a free, open-source home decision studio for buyers, homeowners and sellers in **Washington, DC, Montgomery County and Prince George's County, Maryland**.
 
-**Start with public tools. No account, payment card or professional license required.**
+Search recorded sales, inspect the reasoning behind an estimate, and explore the financial consequences of selling, staying or buying another home. The decision remains yours.
 
-**[Explore Ascent](https://project-ascent-theta.vercel.app/)** · **[Search recorded sales](https://project-ascent-theta.vercel.app/sales)** · **[Check buyer assistance](https://project-ascent-theta.vercel.app/programs)** · **[Try the interactive demo](https://project-ascent-theta.vercel.app/demo)**
+**[Search recorded sales](https://project-ascent-theta.vercel.app/sales)** · **[Find a home](https://project-ascent-theta.vercel.app/#find-home)** · **[Try the demo](https://project-ascent-theta.vercel.app/demo)**
 
-[Find your home](https://project-ascent-theta.vercel.app/#find-home) · [See accuracy studies, including failures](https://project-ascent-theta.vercel.app/accuracy) · [Read the free-service promise](https://project-ascent-theta.vercel.app/free)
+No account, payment card or professional license required for public tools.
 
-[![CI](https://github.com/topherchris420/project-ascent/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/topherchris420/project-ascent/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-24344d.svg)](LICENSE) [![Node.js 24](https://img.shields.io/badge/Node.js-24.x-24344d.svg)](package.json)
+<a href="https://project-ascent-theta.vercel.app/demo"><img src="evidence/ascent-home-decision-brief-1440.png" width="880" alt="Archived Home Decision Brief with a fictional practice estimate, its comparable-sale range, calculation and assumption labels, and a visible caution about unusual sales."></a>
 
-<a href="https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4"><img src="public/media/the-block-has-receipts.jpg" width="680" alt="Play The Block Has Receipts, a 29-second Project Ascent ad"></a>
-
-**[Watch The Block Has Receipts](https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4)** · [Download MP4](public/media/the-block-has-receipts.mp4?raw=true) · **[Try the Silver Spring search from the film](https://project-ascent-theta.vercel.app/sales?dataset=original&q=Houses+in+Silver+Spring+between+%24500k+and+%24750k)**
-
-One question, 934 recorded sales. See what Silver Spring houses sold for in the $500,000 to $750,000 range from September 25, 2025 through September 24, 2026.
-
-*Also watch [More Than a Number](docs/media/more-than-a-number.mp4), a 58-second film featuring a fictional home.*
+<sub>Home Decision Brief · October 21, 2026 browser verification capture. Fictional practice records, not a market valuation. [Verification record](docs/verification-results.md#october-21-2026--home-decision-brief-financial-depth-and-external-validation).</sub>
 
 </div>
 
 ---
 
-> **The principle:** A recorded fact is not an assumption. An assumption is not an estimate. An estimate is not a guarantee. And an unknown should stay unknown.
+## A clearer way to make a home decision
 
-## Start here: choose a question
+A price without an explanation is not enough. Ascent keeps four things separate: **recorded facts, your assumptions, computed figures and unknowns.** It shows which sales support a number, how assumptions affect it, and when there is too little evidence to state a value.
 
-You don't need to learn the whole platform. Pick the question that brought you here.
+### Start with the question you're asking
 
-| Your question | Open this free tool | What you get |
-| --- | --- | --- |
-| **What have homes actually sold for?** | [Recorded-sales search](https://project-ascent-theta.vercel.app/sales) | Search historical DC and Maryland sales in plain English; see the filters applied, price distributions and source dates. **Not active listings.** |
-| **Could homebuyer assistance help me?** | [Homebuyer program screener](https://project-ascent-theta.vercel.app/programs) | Check your answers against 10 published DC and Maryland programs. Results are **not an eligibility determination**. |
-| **What supports this home's estimated value?** | [Find a covered home](https://project-ascent-theta.vercel.app/#find-home) | Review recorded comparable sales, adjustments, missing information and the Home Decision Brief. |
-| **Should I sell, stay, rent or refinance?** | [Interactive fictional demo](https://project-ascent-theta.vercel.app/demo) | Change financial assumptions, examine different choices and see why conclusions change. Fictional home; real calculation methods. |
-| **How would competing offers affect my finances?** | [My Home / Homeowner OS](https://project-ascent-theta.vercel.app/home) | Compare offer terms and closing costs, review deadlines and prepare a private handoff. Start with a covered property. |
-| **Can I trust the valuation studies?** | [Published accuracy and limitations](https://project-ascent-theta.vercel.app/accuracy) | Inspect study sizes, evaluation criteria, recorded failures and what has **not** been independently verified. |
+- **What have homes actually sold for?** [Search recorded sales](https://project-ascent-theta.vercel.app/sales). Ask in plain English and inspect the actual filters, source dates and transactions.
+- **Could I qualify for buyer assistance?** [Explore ten published programs](https://project-ascent-theta.vercel.app/programs). See which rules appear met, unmet or unknown. Screening is not approval.
+- **What does the evidence say about my home?** [Find a covered property](https://project-ascent-theta.vercel.app/#find-home) and read its Home Decision Brief, or [practice with a fictional home](https://project-ascent-theta.vercel.app/demo) before making a real decision.
+- **What if I sell, stay, rent or refinance?** [Open My Home](https://project-ascent-theta.vercel.app/home). Compare scenarios, offers and closing costs, then keep a private record.
+- **How well has the method performed?** [Read the accuracy studies](https://project-ascent-theta.vercel.app/accuracy), including failed acceptance criteria and unresolved questions.
 
-### A first visit in three steps
+### New in the repository · December 24, 2026
 
-1. **Explore the market.** Try [recorded-sales search](https://project-ascent-theta.vercel.app/sales) with `2 bed condos in 20009 under $700k in the last 6 months`. Read back the applied filters and the snapshot date.
-2. **Test a decision.** Open the [fictional demo](https://project-ascent-theta.vercel.app/demo), inspect the supporting sales, change one assumption and see the calculation respond.
-3. **Keep or challenge the evidence.** Open a real covered home, explore the Home Decision Brief, then save or export a Property Evidence Passport. Public research works without signing in.
+**Refine a search without starting over.** The current repository adds controls to remove individual filters, change the time window or price with one tap, and open the sales behind a breakdown row where that link can reproduce the group. These changes require a deployment of the updated revision.
+
+Try the search [“3 bedroom houses in Bethesda”](https://project-ascent-theta.vercel.app/sales?dataset=original&q=3+bedroom+houses+in+Bethesda). Maryland records do not contain bedroom counts. Rather than inventing them, Ascent can offer a search of homes of every size. When a query returns fewer than five sales, it can offer up to three explicit refinements that find more sales, each with its matching count. These are alternatives you choose, not silently broadened results.
+
+The repository includes a [December 11 recorded-sales release](docs/public-data-network.md#recorded-sales-search-releases) with 402 added DC house sales (through December 3), 196 DC condo sales (through December 2), and 1,450 Maryland sales (through November 18). Every search pins a dataset release; the new sales **do not change the frozen valuation datasets or estimates**. DC neighborhood names and townhouse-versus-detached filters remain open work.
+
+[Implementation notes](docs/remaining-work.md#december-24-tappable-sales-search-filters) · [Search refinement logic](src/lib/sales-refine.ts) · [Regression tests](tests/sales-refine.test.ts)
 
 ### Browse by market
 
-You can start with a street address on the homepage, or go straight to the public studio for your area:
-
-| Public studio | Explore | What to expect |
+| Market | Public studio | Evidence boundary |
 | --- | --- | --- |
-| **Washington, DC houses and rowhouses** | [Open DC studio](https://project-ascent-theta.vercel.app/dc) | Recorded house sales, eligible comparables and a model with a separately published DC validation study |
-| **Washington, DC condominiums** | [Open condo studio](https://project-ascent-theta.vercel.app/dc/condos) | Unit-level evidence with important building features missing; **the condo validation did not meet overall acceptance** |
-| **Montgomery and Prince George's counties, Maryland** | [Open Maryland studio](https://project-ascent-theta.vercel.app/maryland) | Local recorded sales and a revised model that **still fails a price-related bias criterion** |
+| Washington, DC houses and rowhouses | [DC studio](https://project-ascent-theta.vercel.app/dc) | Separately validated house configuration, with eligibility and release gates |
+| Washington, DC condominiums | [Condo studio](https://project-ascent-theta.vercel.app/dc/condos) | Unit-level evidence; condo validation failed overall |
+| Montgomery and Prince George's counties, Maryland | [Maryland studio](https://project-ascent-theta.vercel.app/maryland) | Revised model still fails a price-related bias criterion |
 
-**Designed for the device in your hand.** The seven-question Home Decision Brief now has a compact, accessible reading-position navigator. On small screens, recorded-sale results put the **sale price and date in view** instead of hiding them in a sideways-scrolling table. These refinements are described in [PR #19](https://github.com/topherchris420/project-ascent/pull/19); the public pages also share a consistent visual system ([PR #18](https://github.com/topherchris420/project-ascent/pull/18)).
+The mobile reading-position navigator and compact sale results keep the price and date in view ([PR #19](https://github.com/topherchris420/project-ascent/pull/19)); the public pages share a consistent visual system ([PR #18](https://github.com/topherchris420/project-ascent/pull/18)).
 
-**Coverage matters:** these tools use public records and published rules for supported DC and Maryland areas. They do not search current MLS listings, approve assistance, produce an appraisal or replace professional advice. See [the boundaries](#limits-that-matter).
+**Coverage matters:** Ascent is not an appraisal, live MLS feed or lending decision. Public tools cover supported DC and Maryland markets; see [limits that matter](#limits-that-matter).
 
-**Jump to:** [Capabilities](#what-ascent-actually-does) · [Evidence flow](#how-the-evidence-flows) · [Validation](#published-accuracy-including-failures) · [Limits](#limits-that-matter) · [Privacy](#privacy-and-ownership) · [Free commitment](#free-is-part-of-the-design) · [Run locally](#run-it-locally) · [Contribute](#contribute-to-the-evidence)
+**Jump to:** [Capabilities](#what-ascent-actually-does) · [Evidence flow](#how-the-evidence-flows) · [Validation](#published-accuracy-including-failures) · [Privacy](#privacy-and-ownership) · [Free commitment](#free-is-part-of-the-design) · [Run locally](#run-it-locally) · [Contribute](#contribute-to-the-evidence)
 
 ## What Ascent actually does
-
-Ascent is designed for a homeowner asking more than *“What is my house worth?”* It also asks: *Compared with which sales? Under which assumptions? How trustworthy is the evidence? What changes if I sell, stay or rent?*
 
 | Capability | What you can investigate | Important boundary |
 | --- | --- | --- |
@@ -81,11 +72,19 @@ Ascent is designed for a homeowner asking more than *“What is my house worth?�
 
 ### Research before you commit
 
-The [sales search](https://project-ascent-theta.vercel.app/sales) uses versioned, provenance-checked public records. The original snapshot contains **118,868 transactions** through **October 7, 2026** in DC and **September 24, 2026** in Maryland. The search page shows the latest sale dates and publisher metadata for the selected release. It reads each search back as explicit filters and says which requests the data cannot answer, such as interior renovations, schools or active listings.
+The [sales search](https://project-ascent-theta.vercel.app/sales) uses versioned, provenance-checked public records. The original snapshot contains **118,868 transactions** through **October 7, 2026** in DC and **September 24, 2026** in Maryland. The search page shows the latest sale dates and publisher metadata for the selected release, including independently versioned refreshes. Search refreshes are not valuation refreshes. It reads each search back as explicit filters and says which requests the data cannot answer, such as interior renovations, schools or active listings.
 
 The [buyer program screener](https://project-ascent-theta.vercel.app/programs) checks **10 published programs** across DC, Montgomery County and Prince George's County. It shows which requirements appear satisfied, unsatisfied or unknown, with administrator links. It does not submit applications, store answers or promise eligibility. Each program shows when its rules were checked. The Prince George’s programs were refreshed **November 28, 2026** using the county’s [program pages](https://www.princegeorgescountymd.gov/business/redevelopment-authority/first-time-home-buyer-assistance-programs/pathway-to-purchase) and [FY27 income table](https://www.princegeorgescountymd.gov/sites/default/files/media-document/AMI%20Limits%20-%20FY%2027.pdf). Verify current terms and funding with the administrator.
 
 **[Search sales](https://project-ascent-theta.vercel.app/sales)** · **[Explore buyer assistance](https://project-ascent-theta.vercel.app/programs)** · [Current implementation notes](docs/remaining-work.md#october-30-free-homeowner-tools-for-searching-sales-buyer-programs-and-closing-taxes)
+
+<a href="https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4"><img src="public/media/the-block-has-receipts.jpg" width="640" alt="Play The Block Has Receipts, a 29-second Project Ascent film"></a>
+
+**[Watch The Block Has Receipts](https://project-ascent-theta.vercel.app/media/the-block-has-receipts.mp4)** · [Download MP4](public/media/the-block-has-receipts.mp4?raw=true)
+
+One question, 934 recorded sales. [Reproduce the Silver Spring search](https://project-ascent-theta.vercel.app/sales?dataset=original&q=Houses+in+Silver+Spring+between+%24500k+and+%24750k) from the film: houses priced $500,000–$750,000, September 25, 2025 through September 24, 2026, on the original dataset. The recorded median is $625,000 ([release notes](docs/public-data-network.md#recorded-sales-search-releases)).
+
+Also watch [More Than a Number](docs/media/more-than-a-number.mp4), a 58-second film featuring a fictional home.
 
 ### Make a number explain itself
 
@@ -231,6 +230,8 @@ That promise covers Ascent's public and core tools; it does **not** make third-p
 [Read the free-service promise](https://project-ascent-theta.vercel.app/free)
 
 ## Run it locally
+
+[![CI](https://github.com/topherchris420/project-ascent/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/topherchris420/project-ascent/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-24344d.svg)](LICENSE) [![Node.js 24](https://img.shields.io/badge/Node.js-24.x-24344d.svg)](package.json)
 
 **Requirements:** Node.js **24.x** (use **24.15+** for the documented environment-file workflow) and npm. No paid API subscription is required for the public research experience or fictional demo.
 
