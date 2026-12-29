@@ -8,8 +8,9 @@ import {
   searchDcAddresses,
 } from '../src/lib/providers/dc-public-records';
 import { condoData, searchCondoAddresses } from '../src/lib/providers/dc-condo-public-records';
-import { marylandData, searchMarylandAddresses } from '../src/lib/providers/maryland-public-records';
+import { marylandData, marylandParcel, searchMarylandAddresses } from '../src/lib/providers/maryland-public-records';
 import { AddressIndex, firstByOrder } from '../src/lib/providers/address-index';
+import { MarylandPropertyText } from '../src/lib/providers/maryland-property-text';
 
 // The implementations these replaced, kept verbatim as the reference for exact equivalence.
 const SUFFIXES: Record<string, string> = {
@@ -223,12 +224,29 @@ test('DC, condo and Maryland searches return the original results for real queri
     'Washington DC 20016',
     '12 street',
     'zz',
+    // Lower-case and punctuated records, abbreviations typed in full or in part, and words nearly every home shares.
+    '227a ashley',
+    '227A Ashley Ave Rockville',
+    '1021 E. Randolph Rd.',
+    'silver spring',
+    'avenue',
+    'aven',
+    'rd',
+    'upper marlboro',
+    'maple maple',
+    '9000 Georgia Avenue Silver Spring MD 20910',
+    // Text that appears in the file but not in any address.
+    'PRIN',
+    '1936',
   ];
+  const mdNormalize = (q: string) => normalizeDcAddress(q.replace(/\bMARYLAND\b|\bMD\b/gi, ''));
   const dc = dcData().index().entries,
     condos = condoData().index().entries,
-    md = marylandData().index().entries;
+    md = [...marylandData().parcels.values()].map(parcel => ({
+      key: mdNormalize(`${parcel.address} ${parcel.city} ${parcel.zip}`),
+      parcelId: parcel.parcelId,
+    }));
   const startsFirst = (wanted: string) => (entry: Entry) => Number(!entry.key.startsWith(wanted));
-  const mdNormalize = (q: string) => normalizeDcAddress(q.replace(/\bMARYLAND\b|\bMD\b/gi, ''));
   for (const query of queries) {
     const wanted = normalizeDcAddress(query);
     assert.deepEqual(
@@ -250,4 +268,25 @@ test('DC, condo and Maryland searches return the original results for real queri
       `Maryland ${query}`,
     );
   }
+});
+
+test('a Maryland home is read straight from the property text, exactly as the full table has it', () => {
+  const { parcels } = marylandData();
+  const ids = [...parcels.keys()];
+  // Reading by position relies on the file's parcel order.
+  assert.ok(ids.every((id, i) => i === 0 || ids[i - 1] < id));
+  const sample = [ids[0], ids[1], ids.at(-1)!, ...ids.filter((_, i) => i % 9973 === 0)];
+  for (const id of sample) assert.deepEqual(marylandParcel(id), parcels.get(id), id);
+  // Between, before and after real records, and the header's own first column.
+  for (const id of ['', '0', '160100000034', '1601000000', '999999999999', 'parcel_id'])
+    assert.equal(marylandParcel(id), null, id);
+});
+
+test('the property text reader refuses a file it cannot read by position', () => {
+  const header = 'parcel_id,address,city,county,zip,lat,lng,sqft,grade,year_built\n';
+  const row = (id: string, address: string) => `${id},${address},BOWIE,PRIN,20715,38.9,-76.7,1500,4,1960\n`;
+  const text = (body: string) => new MarylandPropertyText(Buffer.from(header + body));
+  assert.equal(text(row('1', '12 OAK LN') + row('2', '14 OAK LN')).get('2')?.address, '14 OAK LN');
+  assert.throws(() => text(row('1', '"12 OAK LN"')), /quoted/);
+  assert.throws(() => text(row('1', '12 STRAẞE')), /ASCII/);
 });

@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { searchMarylandAddresses, marylandData } from '@/lib/providers/maryland-public-records';
+import { marylandPropertyText, marylandProvenance, searchMarylandAddresses } from '@/lib/providers/maryland-public-records';
 export const runtime = 'nodejs';
 
 /** Public address search over bundled Maryland SDAT/MDP public records (public domain). No account or live lookup. */
@@ -12,14 +12,14 @@ export async function GET(request: Request) {
       { status: 400, headers },
     );
   return Response.json(
-    { results: searchMarylandAddresses(query), attribution: marylandData().provenance.attribution },
+    { results: searchMarylandAddresses(query), attribution: marylandProvenance().attribution },
     { headers },
   );
 }
 
-/** A page about to search posts here: the records and search index load after this empty reply. */
+/** A page about to search posts here: the property text loads after this empty reply. */
 export async function POST() {
-  after(() => void marylandData().index());
+  after(() => void marylandPropertyText());
   return new Response(null, {
     status: 204,
     headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },

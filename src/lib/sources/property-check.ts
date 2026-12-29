@@ -3,7 +3,7 @@ import { DC_PARCEL_PATTERN } from '../dc-studio';
 import { MD_PARCEL_PATTERN } from '../maryland-studio';
 import { condoData } from '../providers/dc-condo-public-records';
 import { dcData, displayDcAddress } from '../providers/dc-public-records';
-import { marylandData } from '../providers/maryland-public-records';
+import { marylandParcel, marylandProvenance } from '../providers/maryland-public-records';
 import {
   dcPermitsAdapter,
   dcSalesAdapter,
@@ -72,8 +72,7 @@ export function coveredHome(market: string, parcelId: string): CoveredHome | nul
       : null;
   }
   if (market === 'maryland' && MD_PARCEL_PATTERN.test(parcelId)) {
-    const { parcels, provenance } = marylandData();
-    const parcel = parcels.get(parcelId);
+    const parcel = marylandParcel(parcelId);
     return parcel
       ? {
           market,
@@ -83,7 +82,7 @@ export function coveredHome(market: string, parcelId: string): CoveredHome | nul
           lat: parcel.lat,
           lng: parcel.lng,
           county: parcel.county === 'MONT' ? 'montgomery' : 'prince-georges',
-          snapshotLastSale: provenance.lastSale,
+          snapshotLastSale: marylandProvenance().lastSale,
         }
       : null;
   }
@@ -173,18 +172,18 @@ export async function nearbyLaterSales(home: CoveredHome, radiusMiles: number, c
     home.county === 'dc'
       ? await cachedIngest(dcSalesAdapter, { after: home.snapshotLastSale }, context)
       : await cachedIngest(mdSdatAdapter, { after: home.snapshotLastSale }, context);
-  const covered: Map<string, { address: string; lat: number; lng: number; city?: string }> =
+  const covered = (id: string): { address: string; lat: number; lng: number; city?: string } | null | undefined =>
     home.market === 'dc'
-      ? dcData().parcels
+      ? dcData().parcels.get(id)
       : home.market === 'dc-condos'
-        ? condoData().parcels
-        : marylandData().parcels;
+        ? condoData().parcels.get(id)
+        : marylandParcel(id);
   const sales: NearbySale[] = [];
   for (const item of result.observations) {
     if (item.kind !== 'recorded-transfer' || !item.parcelId || item.parcelId === home.parcelId) continue;
     if (!item.dates.transaction || item.dates.transaction <= home.snapshotLastSale) continue;
     if (home.county !== 'dc' && !/arms-length/i.test(String(item.values.conveyance ?? ''))) continue;
-    const parcel = covered.get(item.parcelId);
+    const parcel = covered(item.parcelId);
     if (!parcel) continue;
     const distance = distanceMiles(home, parcel);
     if (distance > radius) continue;
