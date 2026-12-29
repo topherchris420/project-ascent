@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import { DcPricingStudio } from '@/components/dc-pricing-studio';
-export const metadata: Metadata = {
-  title: 'Price a DC condo · Ascent',
+import { pageMetadata } from '@/lib/page-metadata';
+export const metadata = pageMetadata({
+  title: 'Price a DC condo',
   description:
-    'Search District condominium records by unit address, inspect recorded condo sales and build a draft. Condo accuracy is unmeasured; ranges are uncalibrated.',
-};
+    'Look up a DC condo by unit address and see the recorded condo sales behind a price. The condo method failed its accuracy test, so treat its figures as a rough starting point. Free, no account.',
+  path: '/dc/condos',
+});
 export default function DcCondosPage() {
   return <DcPricingStudio condos />;
 }

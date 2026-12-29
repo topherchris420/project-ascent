@@ -480,6 +480,124 @@
 .sales-table tbody tr:hover > * {
   background: var(--ui-surface-muted);
 }
+.sales-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 16px;
+}
+.sales-summary-actions .sales-jump {
+  margin-top: 0;
+}
+/* A town or ZIP code (/sales/[place]) and the list of them (/sales/places). */
+.sales-intro .sales-trail {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+.sales-intro p a,
+.sales-place-market .sales-jump {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sales-place-market {
+  display: grid;
+  gap: 16px;
+}
+.sales-place-market > * {
+  min-width: 0;
+}
+.sales-place-market > h2,
+.sales-place-find > h2 {
+  margin: 12px 0 0;
+  font-size: clamp(24px, 2.6vw, 32px);
+  font-weight: 450;
+  letter-spacing: -0.03em;
+}
+.sales-place-market .sales-breakdowns > * {
+  margin-bottom: 0;
+}
+.sales-place-market .sales-breakdowns > * + * {
+  margin-top: 16px;
+}
+.sales-place-find > p {
+  max-width: 720px;
+  margin: 8px 0 18px;
+  color: var(--muted);
+}
+.sales-list > h3 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+.sales-limits .sales-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 0;
+  list-style: none;
+}
+.sales-limits .sales-places li {
+  margin: 0;
+}
+.sales-places a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.sales-places a:hover {
+  border-color: #1a171466;
+}
+.sales-place-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 0 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sales-place-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sales-place-list a {
+  flex: 1 0 auto;
+  min-height: 32px;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 32px;
+  text-decoration: underline;
+  text-decoration-color: var(--ui-line-strong);
+  text-underline-offset: 3px;
+}
+/* A second figure (DC condos) sits under the first, not under the ZIP code. */
+.sales-place-list li > span + span {
+  flex: 1 0 100%;
+  text-align: right;
+}
+.sales-place-list a:hover {
+  text-decoration-color: currentColor;
+}
+.sales-place-list strong {
+  font-weight: 500;
+}
+.sales-place-list small {
+  color: var(--muted);
+  font-size: 13px;
+}
 /* Inline labels only make sense once the column headers are gone (phone layout below). */
 .sales-cell-label {
   display: none;

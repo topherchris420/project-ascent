@@ -12,9 +12,11 @@ export const PUBLIC_PAGES = [
   '/maryland',
   '/dc/condos',
   '/sales',
+  '/sales/places',
   '/programs',
   '/demo',
   '/home',
   '/accuracy',
   '/free',
+  '/privacy',
 ] as const;

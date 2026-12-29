@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import { MarylandPricingStudio } from '@/components/maryland-pricing-studio';
-export const metadata: Metadata = {
-  title: 'Price a Maryland home · Ascent',
+import { pageMetadata } from '@/lib/page-metadata';
+export const metadata = pageMetadata({
+  title: 'Price a Maryland home',
   description:
-    'Montgomery and Prince George’s public-record pricing using size, quality grade, location and sale timing. Published accuracy, including missed criteria. No bedroom or bathroom data.',
-};
+    'Look up a house or townhouse in Montgomery or Prince George’s County. See the recorded sales behind its price, the published accuracy results and what the records leave out. Free, no account.',
+  path: '/maryland',
+});
 export default function MarylandPage() {
   return <MarylandPricingStudio />;
 }

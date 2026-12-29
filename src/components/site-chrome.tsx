@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { ShareButton } from './share-button';
 
 /**
  * The header and footer every public page shares: one wordmark, the same tools in the same order, and the
@@ -48,7 +49,11 @@ export function SiteHeader({ label, current, action }: { label?: string; current
   );
 }
 
-const FOOTER: readonly { title: string; links: readonly [string, string][] }[] = [
+/** Where a visitor reports a problem. GitHub issues are public, which the form there says first. */
+export const REPORT_PROBLEM_URL = 'https://github.com/topherchris420/project-ascent/issues/new/choose';
+
+/** The page list in every public footer, the landing page's included. */
+export const FOOTER_GROUPS: readonly { title: string; links: readonly [string, string][] }[] = [
   {
     title: 'Explore',
     links: [
@@ -56,6 +61,7 @@ const FOOTER: readonly { title: string; links: readonly [string, string][] }[] =
       ['/maryland', 'Maryland homes'],
       ['/dc/condos', 'DC condos'],
       ['/sales', 'Recorded sales'],
+      ['/sales/places', 'Sales by town and ZIP'],
     ],
   },
   {
@@ -71,11 +77,30 @@ const FOOTER: readonly { title: string; links: readonly [string, string][] }[] =
     links: [
       ['/accuracy', 'Accuracy'],
       ['/free', 'Free forever'],
+      ['/privacy', 'Privacy'],
+      [REPORT_PROBLEM_URL, 'Report a problem'],
     ],
   },
 ];
 
-export function SiteFooter({ note }: { note?: ReactNode }) {
+export function FooterLinks({ className }: { className: string }) {
+  return (
+    <nav className={className} aria-label="Ascent pages">
+      {FOOTER_GROUPS.map(group => (
+        <div key={group.title}>
+          <h2>{group.title}</h2>
+          <ul>
+            {group.links.map(([href, text]) => (
+              <li key={href}>{href.startsWith('/') ? <Link href={href}>{text}</Link> : <a href={href}>{text}</a>}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function SiteFooter({ note, share = false }: { note?: ReactNode; /** Public pages only. */ share?: boolean }) {
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
@@ -84,21 +109,9 @@ export function SiteFooter({ note }: { note?: ReactNode }) {
             <SiteBrand />
             <p>Free, open-source real estate intelligence for homeowners.</p>
             <p>Decision aid, not an appraisal. Sample data is fictional.</p>
+            {share && <ShareButton />}
           </div>
-          <nav className="site-footer-links" aria-label="Ascent pages">
-            {FOOTER.map(group => (
-              <div key={group.title}>
-                <h2>{group.title}</h2>
-                <ul>
-                  {group.links.map(([href, text]) => (
-                    <li key={href}>
-                      <Link href={href}>{text}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </nav>
+          <FooterLinks className="site-footer-links" />
         </div>
         <div className="site-footer-bottom">
           <p>{note ?? 'Built from public records, not live MLS listings.'}</p>

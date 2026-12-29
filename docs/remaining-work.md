@@ -2,6 +2,26 @@
 
 # Remaining work and production gates
 
+## December 29: town pages, shorter home results and sharing
+
+Delivered. No estimate, dataset, fingerprint or published study changed. ([Design](superpowers/specs/2026-12-29-homeowner-reach-design.md))
+
+- **Sales by town and ZIP code** at `/sales/places`: 40 Maryland towns and 85 ZIP codes, each with at least 30 recorded sales in the 12 months before its newest sale. Every figure is the one the same search on `/sales` shows. `sales-places.ts`, `tests/sales-places.test.ts`.
+- **Shorter home results.** A chosen home opens with its value, how far to trust it, the three sales that count most and three next steps. The rest is in six closed sections. A closed 390 px page is about 5.5 screens; it was about 33. A link into a section opens it, and printing includes closed sections. `/demo` and `/demo/study/*` keep the full layout because they belong to a registered study.
+- **Sharing.** Every page has its own title and preview. A home's preview shows its address, never a price, and is kept out of search engines. The Share button keeps only the public parts of an address.
+- **Faster first Maryland search.** Search and single-home reads no longer parse the whole table. On the development machine the first search went from 2.4 seconds to about 0.26, and memory from about 850 MB to under 280 MB. Later searches take longer than before, up to about 0.2 seconds for a broad term.
+- **Phone.** Ascent has the icons a phone needs to install it, fonts are cached for a week, and My Home no longer shifts while it loads (0.28 to 0).
+- **Trust.** `/privacy`, a public problem form, `CONTRIBUTING.md` and `SECURITY.md`.
+
+Still open:
+
+- **Terms of use.** None exist. The owner should have them written or reviewed.
+- **Private vulnerability reports.** `SECURITY.md` points to GitHub's private form, which the owner must turn on in the repository's security settings.
+- **Hosting plan.** The [deployment notes](vercel-hobby.md) describe Vercel Hobby, which is for personal, non-commercial use. Check the plan and its limits before inviting many people.
+- **Account deletion.** No button deletes a whole account; `/privacy` says so.
+- **Shared home links** are answered by the server instead of a prebuilt file: about 0.3 to 0.5 seconds on a cold start in local tests, 0.02 after that.
+- **Comprehension** of the shorter page is unmeasured.
+
 ## December 24: tappable sales-search filters
 
 Delivered on `/sales`: each filter in the read-back can be removed, the time window and price can be changed in one tap, and breakdown rows open the sales they counted. A search with fewer than 5 matches offers up to three changes that find more, each with its count. "3 bedroom houses in Bethesda" previously ended at zero because Maryland records have no room counts; it now offers the same search for homes of every size. Every option is a plain link holding an English question that the parser reads back to exactly the intended filters. `sales-refine.ts`, `tests/sales-refine.test.ts`.

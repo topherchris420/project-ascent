@@ -1,0 +1,35 @@
+name: Report a problem
+description: Something on Ascent is wrong, broken or hard to understand.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Do not include your name, email, phone number, finances, private notes or a backup file. A street address is public record, but posting it here links it to your GitHub account.
+
+        Found a security problem? Do not post it here. See the [security policy](https://github.com/topherchris420/project-ascent/security/policy).
+  - type: textarea
+    id: happened
+    attributes:
+      label: What went wrong?
+      description: What did you do, what did you expect and what did you see?
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: For example, Recorded sales or DC homes
+  - type: dropdown
+    id: device
+    attributes:
+      label: What were you using?
+      options:
+        - Phone
+        - Tablet
+        - Computer
+  - type: input
+    id: browser
+    attributes:
+      label: Which browser?
+      placeholder: For example, Safari or Chrome

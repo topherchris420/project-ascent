@@ -174,15 +174,15 @@ test('filters are changed by tapping, and Back restores the earlier search', asy
   await lookBack.getByRole('link', { name: '2 years' }).click();
   await expect(lookBack.getByRole('link', { name: '2 years' })).toHaveAttribute('aria-current', 'true');
   await page.getByRole('link', { name: 'Up to $800,000' }).click();
-  await expect(page.getByText('Sold for $800,000 or less')).toBeVisible();
+  await expect(page.getByText('Sold for $800,000 or less', { exact: true })).toBeVisible();
 
   const band = page.getByRole('row').filter({ has: page.getByRole('link', { name: '$300k–$500k' }) });
   const count = (await band.getByRole('cell').first().innerText()).trim();
   await band.getByRole('link').click();
-  await expect(page.getByText('Sold for $300,000 to $499,999')).toBeVisible();
+  await expect(page.getByText('Sold for $300,000 to $499,999', { exact: true })).toBeVisible();
   await expect(page.locator('.sales-tiles dd').first()).toHaveText(count);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await accessible(page);
   await page.goBack();
-  await expect(page.getByText('Sold for $800,000 or less')).toBeVisible();
+  await expect(page.getByText('Sold for $800,000 or less', { exact: true })).toBeVisible();
 });

@@ -25,6 +25,8 @@ import { valuationBenchmark } from '@/lib/valuation-safeguards';
 import { AccuracyScorecard } from './accuracy-scorecard';
 import { AsciiSphere } from './ascii-sphere';
 import { HomeSearch } from './home-search';
+import { ShareButton } from './share-button';
+import { FooterLinks } from './site-chrome';
 import { marylandRevisedBenchmark as marylandBenchmark, marylandVerdict } from '@/lib/maryland-studio';
 
 export type LandingProps = {
@@ -1100,6 +1102,9 @@ export function Landing({ onDemo, onSignIn, onRegister, busy, error, workspaceAv
                   No address in mind?{' '}
                   <Link className="lp-btn lp-btn-outline lp-btn-sm" href="/demo">
                     Try the sample
+                  </Link>{' '}
+                  <Link className="lp-btn lp-btn-outline lp-btn-sm" href="/sales/places">
+                    See sales by town or ZIP code
                   </Link>
                 </p>
                 <p className="lp-fine">
@@ -1389,51 +1394,9 @@ export function Landing({ onDemo, onSignIn, onRegister, busy, error, workspaceAv
               </Link>
               <p>Free, open-source real estate intelligence for homeowners.</p>
               <p>Decision aid, not an appraisal. Sample data is fictional.</p>
+              <ShareButton className="lp-btn lp-btn-outline lp-btn-sm" />
             </div>
-            <nav className="lp-footer-links" aria-label="Ascent pages">
-              <div>
-                <h2>Explore</h2>
-                <ul>
-                  <li>
-                    <Link href="/dc">DC homes</Link>
-                  </li>
-                  <li>
-                    <Link href="/maryland">Maryland homes</Link>
-                  </li>
-                  <li>
-                    <Link href="/dc/condos">DC condos</Link>
-                  </li>
-                  <li>
-                    <Link href="/sales">Recorded sales</Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <h2>Decide</h2>
-                <ul>
-                  <li>
-                    <Link href="/home">My Home</Link>
-                  </li>
-                  <li>
-                    <Link href="/programs">Buyer programs</Link>
-                  </li>
-                  <li>
-                    <Link href="/demo">Interactive sample</Link>
-                  </li>
-                </ul>
-              </div>
-              <div>
-                <h2>Trust</h2>
-                <ul>
-                  <li>
-                    <Link href="/accuracy">Accuracy</Link>
-                  </li>
-                  <li>
-                    <Link href="/free">Free forever</Link>
-                  </li>
-                </ul>
-              </div>
-            </nav>
+            <FooterLinks className="lp-footer-links" />
           </div>
           <div className="lp-footer-bottom">
             <p>Built from public records, not live MLS listings.</p>

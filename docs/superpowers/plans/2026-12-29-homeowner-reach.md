@@ -21,18 +21,18 @@ search scans the bundled text instead of building an index.
 
 ## Tasks
 
-- [ ] **1. Maryland search and home load.** `providers/maryland-property-text.ts`: `MarylandPropertyText` with
+- [x] **1. Maryland search and home load.** `providers/maryland-property-text.ts`: `MarylandPropertyText` with
   `get(parcelId)` (binary search) and `matching(terms)` (scan). `maryland-public-records.ts` uses both; the full parcel
   map stays, built only when a script or test asks. Tests: same results as the reference for every existing query plus
   mixed-case and punctuated addresses; `get` equals the parsed row.
-- [ ] **2. Titles, previews and sharing.** `lib/page-metadata.ts`: `pageMetadata({ title, description, path, index? })`.
+- [x] **2. Titles, previews and sharing.** `lib/page-metadata.ts`: `pageMetadata({ title, description, path, index? })`.
   `lib/share-url.ts`: `shareableUrl(href)` keeps only `q`, `sort`, `page`, `dataset`, `parcel`. `components/share-button.tsx`.
   Home titles from `lib/home-preview.ts`. Preview images per section. Tests: metadata, share address, browser previews.
-- [ ] **3. Local sales pages.** `lib/sales-places.ts`: `MIN_PLACE_SALES = 30`, `salesPlaces()`, `placeReport(slug)`.
+- [x] **3. Local sales pages.** `lib/sales-places.ts`: `MIN_PLACE_SALES = 30`, `salesPlaces()`, `placeReport(slug)`.
   Routes `/sales/places` and `/sales/[place]`; sitemap; links from `/sales`, the homepage and the footer. Tests: every
   page's counts equal the search it links to; unknown places answer 404.
-- [ ] **4. Shorter home result.** `components/studio-fold.tsx` and `components/home-answer.tsx`, used only when
+- [x] **4. Shorter home result.** `components/studio-fold.tsx` and `components/home-answer.tsx`, used only when
   `resultFirst`. Tests: first-screen order, folds, expand control, hash links, length on a phone, accessibility.
-- [ ] **5. Trust basics.** `/privacy`, footer and error-page links, issue form, `CONTRIBUTING.md`, `SECURITY.md`.
-- [ ] **6. Phone and speed.** 192 and 512 px icons with a maskable one, font caching, My Home layout shift.
-- [ ] **7. Notes and verification.** `docs/remaining-work.md`, README; types, unit, browser, build; draft pull request.
+- [x] **5. Trust basics.** `/privacy`, footer and error-page links, issue form, `CONTRIBUTING.md`, `SECURITY.md`.
+- [x] **6. Phone and speed.** 192 and 512 px icons with a maskable one, font caching, My Home layout shift.
+- [x] **7. Notes and verification.** `docs/remaining-work.md`, README; types, unit, browser, build; draft pull request.

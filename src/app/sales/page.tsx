@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { Search, X } from 'lucide-react';
 import {
@@ -14,26 +14,42 @@ import {
   MAX_QUERY_LENGTH,
   MAX_ROWS,
   MAX_ZIP_GROUPS,
-  MIN_GROUP_FOR_MEDIAN,
-  SALES_SEARCH_BOUNDARIES,
-  salesMarketLabels,
   sortOrders,
   type SalesGroup,
-  type SalesRecord,
   type SortOrder,
 } from '@/lib/market-search';
+
 import type { GroupKind } from '@/lib/sales-refine';
-import { displayDcAddress } from '@/lib/address-format';
+import { pageMetadata } from '@/lib/page-metadata';
+import { salesSearchPreview } from '@/lib/sales-preview';
+import { Breakdown, RefineLink, SalesLimits, SalesTable, SalesTiles } from '@/components/sales-report';
+import { ShareButton } from '@/components/share-button';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import '../pricing-studio.css';
 import '../sales.css';
 import { SalesResultsHeading } from './results-heading';
 
-export const metadata: Metadata = {
-  title: 'Search recorded home sales · Ascent',
-  description:
-    'Ask in plain English what DC and Maryland homes sold for. Ascent reads your words back as filters and summarizes government-recorded sales: medians, price bands, months and every sale. Free, no account.',
-};
+type SalesParams = Partial<Record<'q' | 'sort' | 'page' | 'dataset', string | string[]>>;
+const readParams = (params: SalesParams) => ({
+  query: (typeof params.q === 'string' ? params.q : '').slice(0, MAX_QUERY_LENGTH).trim(),
+  sort: sortOrders.find(order => order === params.sort) ?? 'newest',
+  page: typeof params.page === 'string' && /^\d+$/.test(params.page) ? Number(params.page) : 1,
+  version: params.dataset ?? activeSalesVersion(),
+});
+/** The page and its preview ask the same question; answer it once per request. */
+const search = cache(searchRecordedSales);
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SalesParams> }): Promise<Metadata> {
+  const { query, sort, page, version } = readParams(await searchParams);
+  if (query && typeof version === 'string' && salesVersionExists(version))
+    return pageMetadata({ ...salesSearchPreview(search(query, sort, page, version)), path: '/sales', index: false });
+  return pageMetadata({
+    title: 'Search recorded home sales',
+    description:
+      'Ask in plain English what DC and Maryland homes sold for. Ascent reads your words back as filters and summarizes government-recorded sales: medians, price bands, months and every sale. Free, no account.',
+    path: '/sales',
+  });
+}
 
 const EXAMPLES = [
   '2 bed condos in 20009 under $700k in the last 6 months',
@@ -48,134 +64,20 @@ const sortLabels: Record<SortOrder, string> = {
   'ppsf-high': 'Highest $/sq ft',
   'ppsf-low': 'Lowest $/sq ft',
 };
-const usd = (value: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
-const day = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-const place = (sale: SalesRecord) =>
-  sale.market !== 'maryland'
-    ? `Washington, DC ${sale.zip}`
-    : `${sale.city ? `${displayDcAddress(sale.city)}, ` : ''}MD ${sale.zip}`;
-const rooms = (sale: SalesRecord) =>
-  sale.beds === null
-    ? 'Not recorded'
-    : `${sale.beds === 0 ? (sale.market === 'dc-condos' ? 'Studio' : '0 bd') : `${sale.beds} bd`} · ${sale.baths} ba`;
-
-/** "Not recorded" under its column heading; on a phone, where headings are gone, a phrase that names the field. */
-function Unrecorded({ phone }: { phone: string }) {
-  return (
-    <>
-      <span className="sales-cell-wide">Not recorded</span>
-      <span className="sales-cell-label">{phone}</span>
-    </>
-  );
-}
-
-/** One changed filter: an ordinary link, so it can be shared, opened in a tab and used without JavaScript. */
-function RefineLink({
-  href,
-  children,
-  ...rest
-}: {
-  href: string;
-  children: ReactNode;
-  className?: string;
-  'aria-label'?: string;
-  'aria-current'?: 'true';
-}) {
-  return (
-    <Link href={href} prefetch={false} rel="nofollow" {...rest}>
-      {children}
-    </Link>
-  );
-}
-
-function Breakdown({
-  title,
-  groups,
-  caption,
-  hrefOf,
-}: {
-  title: string;
-  groups: SalesGroup[];
-  caption?: string;
-  hrefOf: (group: SalesGroup) => string | null;
-}) {
-  if (!groups.length) return null;
-  const most = Math.max(...groups.map(group => group.count));
-  return (
-    <section className="sales-breakdown" aria-labelledby={`sales-${title.replace(/\W+/g, '-').toLowerCase()}`}>
-      <h3 id={`sales-${title.replace(/\W+/g, '-').toLowerCase()}`}>{title}</h3>
-      {caption && <p className="sales-fine">{caption}</p>}
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Group</th>
-            <th scope="col" className="num">
-              Sales
-            </th>
-            <th scope="col" className="num">
-              Median price
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map(group => {
-            const href = hrefOf(group);
-            return (
-              <tr key={group.key}>
-                <th scope="row">{href ? <RefineLink href={href}>{group.label}</RefineLink> : group.label}</th>
-                <td>
-                  <span className="sales-count">
-                    <span className="sales-bar" aria-hidden="true">
-                      <span style={{ width: `${Math.max(2, (group.count / most) * 100)}%` }} />
-                    </span>
-                    <span>{group.count.toLocaleString('en-US')}</span>
-                  </span>
-                </td>
-                <td className="num">
-                  {group.medianPrice === null ? <span className="sales-muted">Too few</span> : usd(group.medianPrice)}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-export default async function SalesSearchPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    q?: string | string[];
-    sort?: string | string[];
-    page?: string | string[];
-    dataset?: string | string[];
-  }>;
-}) {
+export default async function SalesSearchPage({ searchParams }: { searchParams: Promise<SalesParams> }) {
   const params = await searchParams;
-  const query = (typeof params.q === 'string' ? params.q : '').slice(0, MAX_QUERY_LENGTH).trim();
-  const sort = sortOrders.find(order => order === params.sort) ?? 'newest';
-  const page = typeof params.page === 'string' && /^\d+$/.test(params.page) ? Number(params.page) : 1;
+  const { query, sort, page, version } = readParams(params);
   const active = activeSalesVersion();
-  const version = params.dataset ?? active;
   if (typeof version !== 'string' || !salesVersionExists(version)) notFound();
   const queryParams = (text: string, dataset: string, order: SortOrder = 'newest', pageNumber = 1) => {
-    const search = new URLSearchParams({ dataset });
-    if (text) search.set('q', text);
-    if (order !== 'newest') search.set('sort', order);
-    if (pageNumber > 1 && Number.isSafeInteger(pageNumber)) search.set('page', String(pageNumber));
-    return search;
+    const address = new URLSearchParams({ dataset });
+    if (text) address.set('q', text);
+    if (order !== 'newest') address.set('sort', order);
+    if (pageNumber > 1 && Number.isSafeInteger(pageNumber)) address.set('page', String(pageNumber));
+    return address;
   };
   if (query && params.dataset === undefined) redirect(`/sales?${queryParams(query, version, sort, page)}`);
-  const result = query ? searchRecordedSales(query, sort, page, version) : null;
+  const result = query ? search(query, sort, page, version) : null;
   const sources = result ? { markets: result.snapshots, refresh: result.refresh } : recordedSalesSources(version);
   const summary = result?.summary;
   const hrefFor = (order: SortOrder, pageNumber = 1) =>
@@ -248,6 +150,7 @@ export default async function SalesSearchPage({
                 {example}
               </Link>
             ))}
+            <Link href="/sales/places">Browse by town or ZIP code</Link>
           </div>
           <p>
             {sources.refresh ? 'Refreshed recorded-sales dataset.' : 'Original recorded-sales snapshot.'}
@@ -340,46 +243,14 @@ export default async function SalesSearchPage({
               <h2 id="sales-summary-title" className="sr-only">
                 Summary
               </h2>
-              <dl className="sales-tiles">
-                <div>
-                  <dt>Recorded sales</dt>
-                  <dd>{summary.count.toLocaleString('en-US')}</dd>
-                  <dd className="sales-tile-note">
-                    {summary.window.since
-                      ? `${day(summary.window.since)} – ${day(summary.window.until)}`
-                      : `Available records through ${day(summary.window.until)}`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Median sale price</dt>
-                  <dd>{summary.medianPrice !== null ? usd(summary.medianPrice) : '—'}</dd>
-                  <dd className="sales-tile-note">
-                    {summary.lowerQuartile !== null && summary.upperQuartile !== null
-                      ? `Middle half ${usd(summary.lowerQuartile)} – ${usd(summary.upperQuartile)}`
-                      : `Shown from ${MIN_GROUP_FOR_MEDIAN} sales`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Median price per sq ft</dt>
-                  <dd>{summary.medianPricePerSqft !== null ? usd(summary.medianPricePerSqft) : '—'}</dd>
-                  <dd className="sales-tile-note">
-                    {summary.withArea.toLocaleString('en-US')} sales with a recorded living area
-                  </dd>
-                </div>
-                <div>
-                  <dt>Median living area</dt>
-                  <dd>
-                    {summary.medianSqft !== null
-                      ? `${Math.round(summary.medianSqft).toLocaleString('en-US')} sq ft`
-                      : '—'}
-                  </dd>
-                  <dd className="sales-tile-note">As recorded by the assessor</dd>
-                </div>
-              </dl>
+              <SalesTiles summary={summary} />
               {summary.count > 0 && (
-                <a className="sales-jump" href="#sales-list-title">
-                  View individual sales
-                </a>
+                <div className="sales-summary-actions">
+                  <a className="sales-jump" href="#sales-list-title">
+                    View individual sales
+                  </a>
+                  <ShareButton label="Share this search" />
+                </div>
               )}
               {summary.count === 0 && (
                 <p className="sales-empty">
@@ -451,134 +322,16 @@ export default async function SalesSearchPage({
                   </nav>
                 </div>
                 {pagination}
-                <div className="sales-table-wrap" tabIndex={0} role="region" aria-labelledby="sales-list-title">
-                  {/* Roles keep the table's semantics where a phone layout re-flows rows into stacked cards. */}
-                  <table className="sales-table" role="table">
-                    <thead role="rowgroup">
-                      <tr role="row">
-                        <th scope="col" role="columnheader">
-                          Home
-                        </th>
-                        <th scope="col" role="columnheader">
-                          Sold
-                        </th>
-                        <th scope="col" role="columnheader" className="num">
-                          Price
-                        </th>
-                        <th scope="col" role="columnheader">
-                          Rooms
-                        </th>
-                        <th scope="col" role="columnheader" className="num">
-                          Living area
-                        </th>
-                        <th scope="col" role="columnheader" className="num">
-                          $/sq ft
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody role="rowgroup">
-                      {summary.rows.map(sale => (
-                        <tr key={sale.saleId} role="row">
-                          <th scope="row" role="rowheader" className="sales-home">
-                            {sale.address ? (
-                              <Link href={`/home/${sale.market}/${encodeURIComponent(sale.parcelId)}`}>
-                                {displayDcAddress(sale.address)}
-                              </Link>
-                            ) : (
-                              'Address not in snapshot'
-                            )}
-                            <small>
-                              {place(sale)} · {salesMarketLabels[sale.market]}
-                              {result.refreshedPage.has(sale.saleId) && (
-                                <>
-                                  {' '}
-                                  ·{' '}
-                                  <a href={sale.market === 'maryland' ? '#md-sdat-assessments' : '#dc-property-sales'}>
-                                    Refresh source
-                                  </a>
-                                </>
-                              )}
-                            </small>
-                          </th>
-                          <td role="cell" className="sales-sold">
-                            <span className="sales-cell-label">Sold </span>
-                            {day(sale.soldOn)}
-                          </td>
-                          <td role="cell" className="num sales-price">
-                            {usd(sale.price)}
-                          </td>
-                          <td role="cell" className="sales-rooms">
-                            {sale.beds === null ? <Unrecorded phone="No room count" /> : rooms(sale)}
-                          </td>
-                          <td role="cell" className="num sales-area">
-                            {sale.sqft ? (
-                              `${sale.sqft.toLocaleString('en-US')} sq ft`
-                            ) : (
-                              <Unrecorded phone="No living area" />
-                            )}
-                          </td>
-                          <td role="cell" className={`num sales-psf${sale.sqft ? '' : ' is-empty'}`}>
-                            {sale.sqft ? (
-                              <>
-                                {usd(sale.price / sale.sqft)}
-                                <span className="sales-cell-label">/sq ft</span>
-                              </>
-                            ) : (
-                              '—'
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <SalesTable rows={summary.rows} labelledBy="sales-list-title" refreshed={result.refreshedPage} />
                 {pagination}
               </section>
             )}
           </>
         )}
 
-        <section className="sales-limits" aria-labelledby="sales-limits-title">
-          <h2 id="sales-limits-title">What these records can and cannot tell you</h2>
-          <ul>
-            {SALES_SEARCH_BOUNDARIES.map(line => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-          <h3>Sources</h3>
-          <ul className="sales-sources">
-            {sources.markets.map(snapshot => (
-              <li key={snapshot.market}>
-                <strong>{salesMarketLabels[snapshot.market]}</strong>: {snapshot.attribution} Latest sale included:{' '}
-                {day(snapshot.latestSale)}.
-              </li>
-            ))}
-          </ul>
-          {sources.refresh && (
-            <>
-              <h3>Refresh provenance</h3>
-              <p>
-                Ascent filters transfers and joins them to addresses and property details from the original snapshots.
-                Recent sales may arrive after a delay.
-              </p>
-              <ul className="sales-sources">
-                {Object.entries(sources.refresh).map(([id, source]) => (
-                  <li key={id} id={id}>
-                    <strong>{source.manifest.sourceName}</strong>. {source.attribution}{' '}
-                    <a href={source.termsUrl}>{source.manifest.license}</a> ·{' '}
-                    <a href={source.metadataUrl}>Publisher metadata</a>. {source.accepted.toLocaleString('en-US')} sales
-                    added. Checked {day(source.manifest.finishedAt.slice(0, 10))}.
-                    {source.manifest.publishedAt && (
-                      <> Source published {day(source.manifest.publishedAt.slice(0, 10))}.</>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
+        <SalesLimits sources={sources} />
       </main>
-      <SiteFooter />
+      <SiteFooter share />
     </div>
   );
 }

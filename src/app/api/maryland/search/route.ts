@@ -1,5 +1,9 @@
 import { after } from 'next/server';
-import { marylandPropertyText, marylandProvenance, searchMarylandAddresses } from '@/lib/providers/maryland-public-records';
+import {
+  marylandPropertyText,
+  marylandProvenance,
+  searchMarylandAddresses,
+} from '@/lib/providers/maryland-public-records';
 export const runtime = 'nodejs';
 
 /** Public address search over bundled Maryland SDAT/MDP public records (public domain). No account or live lookup. */
