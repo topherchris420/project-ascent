@@ -58,6 +58,8 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/demo');
     await expect(page.getByTestId('studio-estimate')).toHaveText('$963,010');
+    // The text arrives before the page is revealed, and a hidden section has no position to scroll to.
+    await expect(page.getByTestId('studio-estimate')).toBeVisible();
     const bar = page.getByRole('navigation', { name: 'Brief progress' });
     const scrollTo = (id: string) =>
       page.evaluate(target => {
@@ -170,6 +172,7 @@ for (const [name, path, verdict, expected] of [
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(path);
     await expect(page.getByTestId('studio-estimate')).toHaveText(/^\$[\d,]+$/);
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     const panel = brief(page);
     await expect(panel.locator('.brief-verdict')).toHaveText(verdict);
     await expect(panel).toContainText(expected);

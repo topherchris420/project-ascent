@@ -21,6 +21,7 @@ for (const viewport of [
     await expect(estimate).toHaveText(/^\$\d{3},\d{3}$/);
     // The unmodified DC-validated analysis earns the published calibrated interval.
     await expect(page.getByTestId('calibrated-interval')).toContainText('Calibrated 80% range');
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     await expect(page.getByRole('group', { name: /^Price axis\./ })).toBeVisible();
     await expect(page.locator('.drivers-list li').first()).toContainText('Subject condition rating');
     const original = await estimate.innerText();
@@ -39,6 +40,7 @@ for (const viewport of [
     await expect(report.getByText(/condition 3\/6/)).toBeVisible();
     await report.close();
     await page.reload();
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     await expect(page.getByLabel('Subject condition rating', { exact: true })).toHaveValue('3');
     await page.getByRole('button', { name: /Reset to original/ }).click();
     await expect(estimate).toHaveText(original);

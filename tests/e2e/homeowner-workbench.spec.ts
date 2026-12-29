@@ -121,6 +121,7 @@ for (const width of [1440, 390]) {
 
 test('real home keeps unprovided financial facts unknown and survives storage failure', async ({ page }) => {
   await page.goto('/dc?parcel=3313____0047');
+  await page.getByRole('button', { name: 'Open all sections' }).click();
   const home = page.getByRole('region', { name: 'Homeowner intelligence dashboard' });
   await expect(home).toContainText('Not provided');
   await expect(home.getByRole('button', { name: 'Try illustrative financial inputs' })).toHaveCount(0);

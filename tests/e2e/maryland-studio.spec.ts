@@ -16,6 +16,7 @@ for (const width of [1440, 390]) {
     await expect(estimate).toHaveText(/^\$[\d,]+$/);
     await expect(page.getByTestId('maryland-verdict')).toContainText('of 9 accuracy criteria met');
     await expect(page.locator('.studio-subject')).toContainText('Bedrooms and bathrooms unavailable');
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     await expect(page.getByLabel('Bedroom adjustment ($)', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Bathroom adjustment ($)', { exact: true })).toHaveCount(0);
     await expect(page.getByTestId('calibrated-interval')).toHaveCount(0);
@@ -29,6 +30,7 @@ for (const width of [1440, 390]) {
     await expect(report.locator('body')).not.toContainText('0 beds');
     await report.close();
     await page.reload();
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     await expect(page.getByLabel('Subject quality grade', { exact: true })).toHaveValue('4');
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(axe.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
