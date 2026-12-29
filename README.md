@@ -8,7 +8,7 @@ Ascent is a free, open-source home decision studio for buyers, homeowners and se
 
 Search recorded sales, inspect the reasoning behind an estimate, and explore the financial consequences of selling, staying or buying another home. The decision remains yours.
 
-**[Search recorded sales](https://project-ascent-theta.vercel.app/sales)** · **[Find a home](https://project-ascent-theta.vercel.app/#find-home)** · **[Try the demo](https://project-ascent-theta.vercel.app/demo)**
+**[Try the demo](https://project-ascent-theta.vercel.app/demo)** · [Search recorded sales](https://project-ascent-theta.vercel.app/sales) · [Find a home](https://project-ascent-theta.vercel.app/#find-home) · [Read the validation studies](#published-accuracy-including-failures)
 
 No account, payment card or professional license required for public tools.
 
@@ -25,6 +25,8 @@ No account, payment card or professional license required for public tools.
 A price without an explanation is not enough. Ascent keeps four things separate: **recorded facts, your assumptions, computed figures and unknowns.** It shows which sales support a number, how assumptions affect it, and when there is too little evidence to state a value.
 
 ### Start with the question you're asking
+
+These are five distinct ways into the studio. Each opens a real tool or evidence record rather than a product promise.
 
 - **What have homes actually sold for?** [Search recorded sales](https://project-ascent-theta.vercel.app/sales). Ask in plain English and inspect the actual filters, source dates and transactions.
 - **Could I qualify for buyer assistance?** [Explore ten published programs](https://project-ascent-theta.vercel.app/programs). See which rules appear met, unmet or unknown. Screening is not approval.
@@ -95,6 +97,12 @@ The **Home Decision Brief** puts conclusions before technical tables, but never 
 [Brief methodology](docs/home-decision-brief.md) · [Pricing design](docs/pricing-studio.md) · [Property data and freshness](docs/property-data.md)
 
 ### Follow the financial consequences
+
+<p align="center">
+  <a href="https://project-ascent-theta.vercel.app/home"><img src="evidence/ascent-finance-whatif-390.png" width="390" alt="Mobile verification capture of the Ascent financial what-if workbench."></a>
+</p>
+
+<sub>Financial what-if on a phone · October 21, 2026 browser verification capture, not a separate financial validation. [Verification record](docs/verification-results.md#october-21-2026--home-decision-brief-financial-depth-and-external-validation).</sub>
 
 The workbench compares six choices **without ranking them**: **sell now**, **continue owning**, **rent out**, **renovate then sell**, **refinance**, or **buy another home while retaining this one**. You supply financing, costs, rent and other inputs. Missing figures remain unknown.
 
