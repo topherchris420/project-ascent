@@ -43,6 +43,7 @@ for (const { name, path, fact, permits, extra } of [
     await page.goto(path);
     // The facts appear whether or not the evidence supports a value.
     await expect(page.getByTestId('studio-estimate')).toHaveText(/^(\$[\d,]+|Not stated)$/);
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     const panel = brief(page);
     const recorded = panel.locator('.brief-recorded');
     await expect(recorded.getByRole('heading', { name: 'What the public records show' })).toBeVisible();

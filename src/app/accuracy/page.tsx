@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { AccuracyScorecard } from '@/components/accuracy-scorecard';
 import { ReplicationStatus } from '@/components/replication-status';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
@@ -7,14 +6,16 @@ import { condoBenchmark } from '@/lib/dc-condo-studio';
 import externalJson from '@/lib/valuation-benchmark-maryland-external.json';
 import { valuationBenchmark, type ValuationBenchmark } from '@/lib/valuation-safeguards';
 import '../landing.css';
+import { pageMetadata } from '@/lib/page-metadata';
 
 const marylandExternalBenchmark = externalJson as unknown as ValuationBenchmark;
 
-export const metadata: Metadata = {
-  title: 'Published accuracy experiments · Ascent',
+export const metadata = pageMetadata({
+  title: 'Published accuracy experiments',
   description:
     'Every pre-registered valuation study Ascent has run, including the ones that failed: held-out sales, median error, criteria met and what each result does not show.',
-};
+  path: '/accuracy',
+});
 
 /** Every published study, in coverage order: the validated DC market first, failures alongside it, none omitted. */
 const STUDIES: readonly { id: string; title: string; short: string; benchmark: ValuationBenchmark }[] = [
@@ -135,7 +136,7 @@ export default function AccuracyPage() {
           </div>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter share />
     </div>
   );
 }

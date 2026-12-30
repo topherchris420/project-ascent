@@ -406,7 +406,7 @@ export function DcPricingStudio({ condos = false }: { condos?: boolean }) {
           </p>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter share />
     </div>
   );
 }

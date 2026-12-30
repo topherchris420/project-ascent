@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { SiteBrand } from '@/components/site-chrome';
+import { REPORT_PROBLEM_URL, SiteBrand } from '@/components/site-chrome';
 
 export default function ErrorPage({ reset }: { reset: () => void }) {
   return (
@@ -18,6 +18,9 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
           <Link className="button" href="/">
             Return to Ascent
           </Link>
+          <a className="button" href={REPORT_PROBLEM_URL}>
+            Report a problem
+          </a>
         </div>
       </main>
     </div>

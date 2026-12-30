@@ -34,7 +34,18 @@ These are five distinct ways into the studio. Each opens a real tool or evidence
 - **What if I sell, stay, rent or refinance?** [Open My Home](https://project-ascent-theta.vercel.app/home). Compare scenarios, offers and closing costs, then keep a private record.
 - **How well has the method performed?** [Read the accuracy studies](https://project-ascent-theta.vercel.app/accuracy), including failed acceptance criteria and unresolved questions.
 
-### New in the repository · December 24, 2026
+### New in the repository · December 29, 2026
+
+These changes require a deployment of the updated revision.
+
+- **Sales by town and ZIP code.** 40 Maryland towns and 85 ZIP codes each have a page with the median price, sales by price and month, the newest sales and what the records cannot show. A place needs at least 30 recorded sales in 12 months.
+- **A shorter home page.** The value, how far to trust it, the sales that count most and what to do next come first. The full analysis is unchanged and sits below in six sections that open on request.
+- **Links worth sharing.** A shared home link names the address and never shows a price. Sharing leaves out your changes and finances.
+- **Privacy in plain words.** `/privacy` says what Ascent keeps and where. A test fails if browser storage changes without it.
+
+[Implementation notes](docs/remaining-work.md#december-29-town-pages-shorter-home-results-and-sharing)
+
+### December 24, 2026
 
 **Refine a search without starting over.** The current repository adds controls to remove individual filters, change the time window or price with one tap, and open the sales behind a breakdown row where that link can reproduce the group. These changes require a deployment of the updated revision.
 
@@ -227,7 +238,7 @@ For the public studios, **My Home** stores saved property decisions and addition
 - **Understand device risks:** Clearing browser data can erase local work. Anyone with access to a shared browser profile may access saved data. Export before deleting a home or switching devices.
 - **Know the separate boundary:** Optional account-backed transaction rooms use server-side identity, encryption, tenant isolation and deployment requirements. Their security depends on correct production configuration.
 
-[Browser storage and calculations](docs/homeowner-workbench.md) · [Backup design](docs/homeowner-backups.md) · [Production account security](docs/account-security.md)
+[What Ascent stores](https://project-ascent-theta.vercel.app/privacy) · [Browser storage and calculations](docs/homeowner-workbench.md) · [Backup design](docs/homeowner-backups.md) · [Production account security](docs/account-security.md)
 
 ## Free is part of the design
 
@@ -297,7 +308,7 @@ The browser suite requires Playwright Chromium (`npx playwright install chromium
 
 ## Contribute to the evidence
 
-Contributions are welcome, especially in homeowner clarity, accessibility, documentation, reliable public-data provenance, permission-aware integrations, deterministic financial modeling and reproducible evaluation.
+Start with [CONTRIBUTING.md](CONTRIBUTING.md); report security problems through [SECURITY.md](SECURITY.md). Contributions are welcome, especially in homeowner clarity, accessibility, documentation, reliable public-data provenance, permission-aware integrations, deterministic financial modeling and reproducible evaluation.
 
 Two particularly valuable contributions need **independent people**, not another feature:
 

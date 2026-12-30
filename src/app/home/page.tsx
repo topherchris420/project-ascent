@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import { SavedHomes } from '@/components/saved-homes';
-export const metadata: Metadata = {
-  title: 'My Home · Ascent',
+import { pageMetadata } from '@/lib/page-metadata';
+export const metadata = pageMetadata({
+  title: 'My Home',
   description:
     'Your browser-local homeowner profiles, evidence passports and financial decision history. No account required.',
-};
+  path: '/home',
+});
 export default function HomePage() {
   return <SavedHomes />;
 }

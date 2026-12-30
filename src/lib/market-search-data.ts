@@ -177,6 +177,9 @@ function salesIndex(version: string): SalesIndex {
   return index;
 }
 
+/** Every sale in a release, for pages built ahead of time. */
+export const recordedSales = (version = activeSalesVersion()): readonly SalesRecord[] => salesIndex(version).sales;
+
 export function recordedSalesSources(version = activeSalesVersion()) {
   const { attribution, lastSale } = salesSnapshotProvenance();
   const index = version === ORIGINAL_SALES_VERSION ? null : salesIndex(version);

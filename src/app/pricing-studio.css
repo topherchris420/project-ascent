@@ -1160,6 +1160,88 @@
   }
 }
 
+/* A real home's analysis, one row per section until it is opened. */
+.studio-folds-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 44px 0 14px;
+}
+.studio-folds-head h2 {
+  margin: 0;
+}
+.studio-fold {
+  border-top: 1px solid var(--line);
+}
+.studio-fold + :not(.studio-fold) {
+  margin-top: 28px;
+}
+.studio-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 72px;
+  padding: 14px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.studio-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.studio-fold > summary > span {
+  display: grid;
+  gap: 3px;
+}
+.studio-fold > summary strong {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+.studio-fold > summary > span > span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.studio-fold > summary::after {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: -4px 8px 0 0;
+  border: solid var(--ink);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.studio-fold[open] > summary::after {
+  margin-top: 6px;
+  transform: rotate(225deg);
+}
+.studio-fold > summary:hover strong {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.studio-fold > summary:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.studio-fold-body {
+  padding: 6px 0 28px;
+}
+/* Paper has nothing to tap: print the closed sections too. */
+@media print {
+  .studio-fold::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  .studio-folds-head button {
+    display: none;
+  }
+}
+
 /* Workspace Pricing Studio: task sections, valuation facts and new panels. */
 .pricing-section-nav {
   position: sticky;

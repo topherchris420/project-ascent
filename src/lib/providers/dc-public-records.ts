@@ -259,6 +259,17 @@ export function normalizeDcAddress(value: string) {
   return normalized;
 }
 
+/**
+ * How a normalized address word can appear in a record: itself, or an abbreviation that expands to it. A partial word
+ * also covers every abbreviation whose expansion it begins ("AVEN" may be recorded as "AVE").
+ */
+export function addressTokenForms(word: string, partial: boolean): { text: string; whole: boolean }[] {
+  const abbreviations = Object.keys(SUFFIXES).filter(short =>
+    partial ? SUFFIXES[short].startsWith(word) : SUFFIXES[short] === word,
+  );
+  return [{ text: word, whole: !partial }, ...abbreviations.map(text => ({ text, whole: true }))];
+}
+
 // Kept in its own module so pages that only format addresses do not bundle these snapshots.
 export { displayDcAddress };
 

@@ -389,7 +389,7 @@ export function HomebuyerPrograms() {
           </section>
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter share />
     </div>
   );
 }

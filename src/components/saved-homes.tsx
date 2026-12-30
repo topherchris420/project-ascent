@@ -115,9 +115,7 @@ export function SavedHomes() {
           using this browser may see them; clearing site storage removes them. Download a private passport to keep an
           independent copy. Use a private backup below to restore homes in another browser.
         </p>
-        {!ready ? (
-          <p role="status">Reading saved homes…</p>
-        ) : profiles.length ? (
+        {profiles.length ? (
           <div className="saved-homes">
             {profiles.map(profile => {
               const last = profile.snapshots.at(-1)!;
@@ -175,7 +173,9 @@ export function SavedHomes() {
             })}
           </div>
         ) : (
-          <section className="panel">
+          // Until this browser has been read, the panel holds its place unseen: showing it would tell a returning visitor
+          // that their homes were gone, and leaving it out made the page jump.
+          <section className="panel" inert={!ready} style={ready ? undefined : { visibility: 'hidden' }}>
             <h2>Start with one home.</h2>
             <p>
               Look up its address, enter only the ownership information you choose, then select “Save home & decision

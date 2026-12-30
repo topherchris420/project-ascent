@@ -17,22 +17,11 @@ import {
 } from '../property-facts';
 import type { Source, ValuationProperty } from '../types';
 import { csvRecords, displayDcAddress, loadFacts, normalizeDcAddress } from './dc-public-records';
-import { compareAddressKeys, firstByOrder, lazyAddressIndex } from './address-index';
+import { compareAddressKeys, firstByOrder } from './address-index';
+import { MarylandPropertyText, type MarylandParcel as Parcel } from './maryland-property-text';
 
 export const MD_SOURCE_ID = 'source-maryland-public-records';
 const directory = join(process.cwd(), 'src/datasets/maryland');
-type Parcel = {
-  parcelId: string;
-  address: string;
-  city: string;
-  county: string;
-  zip: string;
-  lat: number;
-  lng: number;
-  sqft: number;
-  grade: number;
-  yearBuilt: number;
-};
 type Sale = {
   saleId: string;
   parcelId: string;
@@ -53,24 +42,61 @@ type Provenance = {
   properties: number;
   lastSale: string;
 };
-let cached:
-  | { parcels: Map<string, Parcel>; index: ReturnType<typeof lazyAddressIndex>; sales: Sale[]; provenance: Provenance }
-  | undefined;
 const normalize = (value: string) => normalizeDcAddress(value.replace(/\bMARYLAND\b|\bMD\b/gi, ''));
 
+let provenanceCache: Provenance | undefined;
+export function marylandProvenance() {
+  provenanceCache ??= JSON.parse(readFileSync(join(directory, 'maryland.provenance.json'), 'utf8')) as Provenance;
+  if (provenanceCache.csvSha256 !== marylandBenchmark.dataset.csvSha256)
+    throw new Error('Maryland sales have changed; revalidation is required.');
+  return provenanceCache;
+}
+/** A bundled snapshot's decompressed bytes, after checking their fingerprint. */
+function snapshotBytes(file: string, expected: string) {
+  const bytes = gunzipSync(readFileSync(join(directory, file)));
+  if (createHash('sha256').update(bytes).digest('hex') !== expected)
+    throw new Error('Maryland snapshot fingerprint mismatch.');
+  return bytes;
+}
+
+let propertyText: MarylandPropertyText | undefined;
+/** All an address search or a single home needs. The full tables below take many times longer to load. */
+export function marylandPropertyText() {
+  propertyText ??= new MarylandPropertyText(
+    snapshotBytes('maryland-properties.csv.gz', marylandProvenance().propertyCsvSha256),
+  );
+  return propertyText;
+}
+export const marylandParcel = (parcelId: string) => marylandPropertyText().get(parcelId);
+
+let salesCache: Sale[] | undefined;
+function marylandSales() {
+  if (salesCache) return salesCache;
+  const { csvSha256, rows } = marylandProvenance();
+  const sales = csvRecords(snapshotBytes('maryland-sales.csv.gz', csvSha256).toString('utf8')).map(row => ({
+    saleId: row.sale_id,
+    parcelId: row.parcel_id,
+    soldOn: row.sold_on,
+    price: +row.price,
+    sqft: +row.sqft,
+    grade: +row.condition,
+    lat: +row.lat,
+    lng: +row.lng,
+    zip: row.zip,
+  }));
+  if (sales.length !== rows) throw new Error('Incomplete Maryland snapshot.');
+  salesCache = sales;
+  return sales;
+}
+
+let cached: { parcels: Map<string, Parcel>; sales: Sale[]; provenance: Provenance } | undefined;
+/** Every home and sale at once, for the scripts and tests that read the whole snapshot. Pages never need it. */
 export function marylandData() {
   if (cached) return cached;
-  const provenance = JSON.parse(readFileSync(join(directory, 'maryland.provenance.json'), 'utf8')) as Provenance;
-  const records = (file: string, expected: string) => {
-    const bytes = gunzipSync(readFileSync(join(directory, file)));
-    if (createHash('sha256').update(bytes).digest('hex') !== expected)
-      throw new Error('Maryland snapshot fingerprint mismatch.');
-    return csvRecords(bytes.toString('utf8'));
-  };
-  if (provenance.csvSha256 !== marylandBenchmark.dataset.csvSha256)
-    throw new Error('Maryland sales have changed; revalidation is required.');
+  const provenance = marylandProvenance();
+  const text = snapshotBytes('maryland-properties.csv.gz', provenance.propertyCsvSha256).toString('utf8');
   const parcels = new Map<string, Parcel>();
-  for (const row of records('maryland-properties.csv.gz', provenance.propertyCsvSha256)) {
+  for (const row of csvRecords(text)) {
     const parcel = {
       parcelId: row.parcel_id,
       address: row.address,
@@ -85,50 +111,36 @@ export function marylandData() {
     };
     parcels.set(parcel.parcelId, parcel);
   }
-  const sales = records('maryland-sales.csv.gz', provenance.csvSha256).map(row => ({
-    saleId: row.sale_id,
-    parcelId: row.parcel_id,
-    soldOn: row.sold_on,
-    price: +row.price,
-    sqft: +row.sqft,
-    grade: +row.condition,
-    lat: +row.lat,
-    lng: +row.lng,
-    zip: row.zip,
-  }));
-  if (parcels.size !== provenance.properties || sales.length !== provenance.rows)
-    throw new Error('Incomplete Maryland snapshot.');
-  const index = lazyAddressIndex(() =>
-    [...parcels.values()].map(parcel => ({
-      key: normalize(`${parcel.address} ${parcel.city} ${parcel.zip}`),
-      parcelId: parcel.parcelId,
-    })),
-  );
-  cached = { parcels, index, sales, provenance };
+  if (parcels.size !== provenance.properties) throw new Error('Incomplete Maryland snapshot.');
+  cached = { parcels, sales: marylandSales(), provenance };
   return cached;
 }
 
+/** Every typed word must equal a word of the address, except the last, which may be the start of one. */
 export function searchMarylandAddresses(query: string, limit = 8) {
   const wanted = normalize(query);
   if (wanted.length < 3) return [];
   const terms = wanted.split(' ');
-  const { parcels } = marylandData();
-  const index = marylandData().index();
+  const last = terms[terms.length - 1];
+  const matches: { key: string; parcel: Parcel }[] = [];
+  for (const parcel of marylandPropertyText().candidates(terms)) {
+    const key = normalize(`${parcel.address} ${parcel.city} ${parcel.zip}`);
+    const words = key.split(' ');
+    if (terms.every((term, i) => (i < terms.length - 1 ? words.includes(term) : words.some(w => w.startsWith(last)))))
+      matches.push({ key, parcel });
+  }
   return firstByOrder(
-    index.matches(terms).map(position => index.entries[position]),
+    matches,
     limit,
     (a, b) => Number(!a.key.startsWith(wanted)) - Number(!b.key.startsWith(wanted)) || compareAddressKeys(a.key, b.key),
-  ).map(({ parcelId }) => {
-    const parcel = parcels.get(parcelId)!;
-    return {
-      parcelId,
-      address: displayDcAddress(parcel.address),
-      city: displayDcAddress(parcel.city),
-      county: parcel.county === 'MONT' ? 'Montgomery' : 'Prince George’s',
-      zip: parcel.zip,
-      sqft: parcel.sqft,
-    };
-  });
+  ).map(({ parcel }) => ({
+    parcelId: parcel.parcelId,
+    address: displayDcAddress(parcel.address),
+    city: displayDcAddress(parcel.city),
+    county: parcel.county === 'MONT' ? 'Montgomery' : 'Prince George’s',
+    zip: parcel.zip,
+    sqft: parcel.sqft,
+  }));
 }
 
 let factsCache: ReturnType<typeof loadFacts> | undefined;
@@ -218,9 +230,10 @@ export function marylandPropertyFacts(parcel: Parcel, comparableSales: Sale[]): 
 }
 
 export function marylandValuationInputs(parcelId: string) {
-  const { parcels, sales, provenance } = marylandData();
-  const parcel = parcels.get(parcelId);
+  const parcel = marylandParcel(parcelId);
   if (!parcel) return null;
+  const sales = marylandSales(),
+    provenance = marylandProvenance();
   const asOf = provenance.fetchedAt;
   const makeProperty = (home: Parcel): ValuationProperty => ({
     id: `md-parcel-${home.parcelId}`,
@@ -251,7 +264,7 @@ export function marylandValuationInputs(parcelId: string) {
       );
     })
     .map(sale => ({
-      ...makeProperty(parcels.get(sale.parcelId)!),
+      ...makeProperty(marylandParcel(sale.parcelId)!),
       id: sale.saleId,
       sqft: sale.sqft,
       condition: sale.grade,

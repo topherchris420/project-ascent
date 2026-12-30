@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
 import { DcPricingStudio } from '@/components/dc-pricing-studio';
-export const metadata: Metadata = {
-  title: 'Price a DC home · Ascent',
+import { pageMetadata } from '@/lib/page-metadata';
+export const metadata = pageMetadata({
+  title: 'Price a DC home',
   description:
-    'Search a single-family home in Washington, DC and inspect a deterministic pricing decision built from District public records (CC BY 4.0), with validated accuracy and every recorded sale shown.',
-};
+    'Look up a house or rowhome in Washington, DC. See the recorded sales behind its price, how reliable the answer is and what to check next. Free, no account. Built from District public records (CC BY 4.0).',
+  path: '/dc',
+});
 export default function DcPage() {
   return <DcPricingStudio />;
 }

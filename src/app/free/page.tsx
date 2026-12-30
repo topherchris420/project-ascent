@@ -1,13 +1,14 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
+import { pageMetadata } from '@/lib/page-metadata';
 
-export const metadata: Metadata = {
-  title: 'The free-service promise · Ascent',
+export const metadata = pageMetadata({
+  title: 'The free-service promise',
   description:
     'Ascent’s public research, comparable-sale analysis, reports and core workflows stay free, with no account, subscription or payment card. What costs money, what happens at a limit, and what free does not promise.',
-};
+  path: '/free',
+});
 
 const FREE: readonly [string, string][] = [
   [
@@ -101,7 +102,7 @@ export default function FreePromisePage() {
           </div>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter share />
     </div>
   );
 }

@@ -18,6 +18,7 @@ for (const width of [1440, 390]) {
       'Condo accuracy was tested separately and failed',
     );
     await expect(page.getByTestId('calibrated-interval')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open all sections' }).click();
     await expect(page.getByLabel('Subject condition rating', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Condition point ($)', { exact: true })).toHaveCount(0);
     const popup = page.waitForEvent('popup');

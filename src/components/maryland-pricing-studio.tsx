@@ -373,7 +373,7 @@ export function MarylandPricingStudio() {
           <AccuracyScorecard benchmark={marylandBenchmark} />
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter share />
     </div>
   );
 }

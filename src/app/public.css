@@ -264,6 +264,30 @@ body:has(> .studio-page) {
   background: #3f9a63;
 }
 
+/* Share: the button, then what happened, on one line where there is room. */
+.share {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.share-status {
+  font-size: 14px;
+  color: var(--ui-muted);
+}
+.share-status:empty {
+  display: none;
+}
+.share .share-link {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.site-footer-brand .share {
+  margin-top: 20px;
+}
+
 /* Simple public pages (the free-service promise, not found): the same column and heading rhythm as the tools. */
 .public-main {
   max-width: 1240px;
@@ -403,6 +427,14 @@ body:has(> .studio-page) {
   font-size: 12px;
   line-height: 1.9;
   color: var(--ui-faint);
+}
+/* Statements in no particular order carry no number column. */
+.public-list.plain > li {
+  display: block;
+}
+.public-section > p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .public-links {
   display: grid;

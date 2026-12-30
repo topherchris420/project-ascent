@@ -781,3 +781,96 @@
   background: var(--ui-bad-soft, #f8e5e1);
   color: var(--ui-bad, #772a1c);
 }
+
+/* The first screens of a real home: how far to trust the value, the sales behind it, what to do next. */
+.home-answer {
+  scroll-margin-top: 24px;
+}
+.home-answer > h2 {
+  margin: 0;
+}
+.home-answer-edited {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--ui-warn-line, #e3c48a);
+  background: var(--ui-warn-soft, #fbf0dc);
+  color: var(--ui-warn, #66460f);
+  font-size: 14px;
+}
+.home-answer-edited a {
+  color: inherit;
+  text-decoration: underline;
+}
+.home-answer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin: 22px 0 26px;
+}
+.home-answer-grid > div {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+}
+.home-answer-grid > div + div {
+  padding-left: 32px;
+  border-left: 1px solid var(--ui-line, #e4e0d9);
+}
+.home-answer h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.home-answer-grid p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+.home-answer :is(.home-answer-sales, .home-answer-steps) {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-answer :is(.home-answer-sales, .home-answer-steps) > li {
+  display: grid;
+  gap: 2px;
+}
+.home-answer li > strong {
+  font-size: 15px;
+  font-weight: 550;
+}
+.home-answer li > span {
+  color: var(--ui-muted, #5f5952);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.home-answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding-top: 22px;
+  border-top: 1px solid var(--ui-line, #e4e0d9);
+}
+.home-answer > .fine {
+  margin: 12px 0 0;
+  padding: 0;
+}
+@media (max-width: 900px) {
+  .home-answer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .home-answer-grid > div + div {
+    padding: 24px 0 0;
+    border-top: 1px solid var(--ui-line, #e4e0d9);
+    border-left: 0;
+  }
+}
+@media (max-width: 520px) {
+  .home-answer-actions :is(.button, .share) {
+    width: 100%;
+  }
+}

@@ -80,10 +80,23 @@ function Question({ index, children }: { index: number; children: ReactNode }) {
   );
 }
 
+/** Whether the evidence supports a value, in the same words and colors wherever it is stated. */
+export function BriefVerdict({ value }: { value: HomeDecisionBrief['value'] }) {
+  const VerdictIcon = verdictIcons[value.verdict];
+  return (
+    <p className="brief-verdict" data-verdict={value.verdict}>
+      <VerdictIcon size={18} aria-hidden="true" />
+      <span>
+        <span className="sr-only">Valuation status: </span>
+        {value.label}
+      </span>
+    </p>
+  );
+}
+
 /** The homeowner's first destination after choosing a property: seven traced answers, no recommendation. */
 export function HomeDecisionBriefPanel({ brief }: { brief: HomeDecisionBrief }) {
   const { value, comparables, reliability, financial, influences } = brief;
-  const VerdictIcon = verdictIcons[value.verdict];
   const computed = financial.choices.filter(choice => choice.available);
   const pending = financial.choices.filter(choice => !choice.available);
   // The snapshot's age depends on today, so it is computed after hydration and never enters the brief itself.
@@ -97,13 +110,7 @@ export function HomeDecisionBriefPanel({ brief }: { brief: HomeDecisionBrief }) 
           <span className="eyebrow">START HERE · {brief.property.marketLabel.toUpperCase()}</span>
           <h2 id="home-brief-title">Your Home Decision Brief</h2>
         </div>
-        <p className="brief-verdict" data-verdict={value.verdict}>
-          <VerdictIcon size={18} aria-hidden="true" />
-          <span>
-            <span className="sr-only">Valuation status: </span>
-            {value.label}
-          </span>
-        </p>
+        <BriefVerdict value={value} />
       </div>
       <p className="brief-lede">
         Seven questions, answered from public records and your own entries. Each figure says where it comes from: a{' '}

@@ -71,6 +71,8 @@ test('search warm-up, icons, manifest, robots, sitemap and link preview are serv
   const types: Record<string, RegExp> = {
     '/icon.svg': /image\/svg\+xml/,
     '/apple-icon': /image\/png/,
+    '/app-icon/192': /image\/png/,
+    '/app-icon/512': /image\/png/,
     '/opengraph-image': /image\/png/,
     '/manifest.webmanifest': /application\/manifest\+json/,
     '/robots.txt': /text\/plain/,
@@ -83,4 +85,49 @@ test('search warm-up, icons, manifest, robots, sitemap and link preview are serv
   }
   expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /api/');
   expect(await (await request.get('/sitemap.xml')).text()).toContain('/maryland</loc>');
+});
+
+test('a town page shows its own sales, sources and share link, and every place is one tap away', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/sales/places');
+  await page.getByRole('link', { name: 'Silver Spring', exact: true }).click();
+  await expect(page).toHaveURL(/\/sales\/silver-spring-md$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'What homes sold for in Silver Spring, MD' })).toBeVisible();
+  await expect(page.locator('main')).toContainText('not an estimate of any home’s value');
+  const limits = page.getByRole('region', { name: 'What these records can and cannot tell you' });
+  await expect(limits).toContainText('Maryland houses');
+  await expect(limits).not.toContainText('District Tax System');
+  // Every link inside the page leads somewhere on it, including each refreshed sale's source.
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('a[href^="#"]')]
+        .map(link => link.getAttribute('href')!.slice(1))
+        .filter(id => !document.getElementById(id)),
+    ),
+  ).toEqual([]);
+  for (const path of ['/sales/silver-spring-md', '/sales/20009', '/sales/places', '/privacy']) {
+    if (new URL(page.url()).pathname !== path) await page.goto(path);
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+    expect(axe.violations.map(v => ({ path, id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  expect((await page.request.get('/sales/atlantis-md')).status()).toBe(404);
+});
+
+test('My Home holds its layout while this browser is read', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = { shift: 0 };
+    Object.assign(window, { seen });
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!entry.hadRecentInput) seen.shift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { name: 'Start with one home.' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(500);
+  // It was 0.28; Google's threshold for a stable page is 0.1.
+  expect(await page.evaluate(() => (window as unknown as { seen: { shift: number } }).seen.shift)).toBeLessThan(0.1);
 });
