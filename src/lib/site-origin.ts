@@ -19,4 +19,5 @@ export const PUBLIC_PAGES = [
   '/accuracy',
   '/free',
   '/privacy',
+  '/terms',
 ] as const;

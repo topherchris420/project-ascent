@@ -78,6 +78,7 @@ export const FOOTER_GROUPS: readonly { title: string; links: readonly [string, s
       ['/accuracy', 'Accuracy'],
       ['/free', 'Free forever'],
       ['/privacy', 'Privacy'],
+      ['/terms', 'Terms'],
       [REPORT_PROBLEM_URL, 'Report a problem'],
     ],
   },
