@@ -15,7 +15,7 @@ Delivered. No estimate, dataset, fingerprint or published study changed. ([Desig
 
 Still open:
 
-- **Terms of use.** None exist. The owner should have them written or reviewed.
+- **Terms of use.** A plain-language draft is at `/terms` (December 30), linked from every footer, with credit and license links for each enabled public source. It was not written or reviewed by a lawyer, and it names no governing law. The owner should have it reviewed before relying on it.
 - **Private vulnerability reports.** `SECURITY.md` points to GitHub's private form, which the owner must turn on in the repository's security settings.
 - **Hosting plan.** The [deployment notes](vercel-hobby.md) describe Vercel Hobby, which is for personal, non-commercial use. Check the plan and its limits before inviting many people.
 - **Account deletion.** No button deletes a whole account; `/privacy` says so.

@@ -42,6 +42,7 @@ These changes require a deployment of the updated revision.
 - **A shorter home page.** The value, how far to trust it, the sales that count most and what to do next come first. The full analysis is unchanged and sits below in six sections that open on request.
 - **Links worth sharing.** A shared home link names the address and never shows a price. Sharing leaves out your changes and finances.
 - **Privacy in plain words.** `/privacy` says what Ascent keeps and where. A test fails if browser storage changes without it.
+- **Terms in plain words.** `/terms` says Ascent is a decision aid, not professional advice, offered without warranty, and credits each public source with its license. It is a draft that has not been reviewed by a lawyer.
 
 [Implementation notes](docs/remaining-work.md#december-29-town-pages-shorter-home-results-and-sharing)
 
@@ -238,7 +239,7 @@ For the public studios, **My Home** stores saved property decisions and addition
 - **Understand device risks:** Clearing browser data can erase local work. Anyone with access to a shared browser profile may access saved data. Export before deleting a home or switching devices.
 - **Know the separate boundary:** Optional account-backed transaction rooms use server-side identity, encryption, tenant isolation and deployment requirements. Their security depends on correct production configuration.
 
-[What Ascent stores](https://project-ascent-theta.vercel.app/privacy) · [Browser storage and calculations](docs/homeowner-workbench.md) · [Backup design](docs/homeowner-backups.md) · [Production account security](docs/account-security.md)
+[What Ascent stores](https://project-ascent-theta.vercel.app/privacy) · [Terms of use](https://project-ascent-theta.vercel.app/terms) · [Browser storage and calculations](docs/homeowner-workbench.md) · [Backup design](docs/homeowner-backups.md) · [Production account security](docs/account-security.md)
 
 ## Free is part of the design
 

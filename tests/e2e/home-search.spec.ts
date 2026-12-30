@@ -105,7 +105,7 @@ test('a town page shows its own sales, sources and share link, and every place i
         .filter(id => !document.getElementById(id)),
     ),
   ).toEqual([]);
-  for (const path of ['/sales/silver-spring-md', '/sales/20009', '/sales/places', '/privacy']) {
+  for (const path of ['/sales/silver-spring-md', '/sales/20009', '/sales/places', '/privacy', '/terms']) {
     if (new URL(page.url()).pathname !== path) await page.goto(path);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(axe.violations.map(v => ({ path, id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
