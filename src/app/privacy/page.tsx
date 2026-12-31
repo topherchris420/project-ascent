@@ -52,7 +52,11 @@ const LIMITS: readonly string[] = [
   'The company that hosts Ascent can record ordinary request details, such as your network address, the time and the page address. A search or a report’s settings are part of that address.',
   'To stop abuse, Ascent counts recent requests by account or network address.',
   'A shared link holds only the page and the home or search it shows, never your changes or finances. A file you download and send cannot be called back.',
-  'You can remove a saved home, a watch or a transaction room yourself. Ascent does not yet have a button that deletes a whole account.',
+  'You can remove a saved home, a watch or a transaction room yourself. Where enabled, Account security lets you permanently delete your account with your current password, a fresh code if two-step verification is on, and typed confirmation.',
+  'Deletion ends all sessions and removes your sign-in details, reset links, account-linked queued mail, API keys and room memberships. Rooms you own, their files, invitations and logs disappear immediately for everyone, even before the usual file expiry.',
+  'If you are the sole workspace owner and only member, deletion also removes the entire workspace, documents, invitations, local billing records and history. Owners with teammates or unresolved billing must contact the operator. A retention hold blocks self-service deletion.',
+  'If you leave a team as a member, the team keeps its records, uploads and history. Other people keep their rooms, contributions and audit logs, which may identify you by name, email or ID. Separate invitations they issued can still work until revoked or expired.',
+  'Deletion covers the active database. It does not clear your browser, downloaded copies, hosting logs, backups or outside services. Abuse counters and older unlinked reset mail expire separately. Unlinked reset mail expires within 30 minutes and is removed during cleanup.',
 ];
 
 export default function PrivacyPage() {
@@ -104,8 +108,8 @@ export default function PrivacyPage() {
             ))}
           </ul>
           <p>
-            Back up or remove what this browser holds in <Link href="/home">My Home</Link>. Ascent is open source, so
-            anyone can{' '}
+            Manage your account in <Link href="/account/security">Account security</Link>. Back up or remove what this
+            browser holds in <Link href="/home">My Home</Link>. Ascent is open source, so anyone can{' '}
             <a href="https://github.com/topherchris420/project-ascent">check these statements against the code</a>.
           </p>
         </section>

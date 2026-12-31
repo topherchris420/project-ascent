@@ -138,7 +138,7 @@ async function main() {
       /invalid or expired/,
     );
     await assert.rejects(auth.login(first.user.email, 'new synthetic restore password'), /code/);
-    await auth.login(first.user.email, 'new synthetic restore password', codes.recoveryCodes[2]);
+    const restored = await auth.login(first.user.email, 'new synthetic restore password', codes.recoveryCodes[2]);
     const { providerReady } = await import('../src/lib/inference/config');
     process.env.GROQ_API_KEY = 'mock-never-requested';
     process.env.AI_DATA_SHARING = 'approved';
@@ -149,12 +149,74 @@ async function main() {
     );
     const isolation = await db.transaction(first.user.tenantId, tx => tx.query('SELECT tenant_id FROM workspaces'));
     assert.equal(isolation.length, 1);
+    const rooms = await import('../src/lib/rooms');
+    const deletion = await import('../src/app/api/account/delete/route');
+    const room = await rooms.createRoom(first.user, { propertyKey: 'dc:1234', address: '1 Synthetic Way' });
+    const grant = await rooms.createGrant(first.user, room.id, {
+      email: second.user.email,
+      role: 'agent',
+      permissions: { sections: ['documents'], documents: 'all', download: false, addNotes: false },
+      accessDays: 30,
+    });
+    await rooms.acceptGrant(second.user, { token: grant.token });
+    process.env.ACCOUNT_DELETION_ENABLED = 'true';
+    await security.requestPasswordReset(first.user.email);
+    assert.equal(
+      (await db.transaction(null, tx => tx.query('SELECT id FROM auth_mail_outbox WHERE user_id=$1', [first.user.id])))
+        .length,
+      1,
+    );
+    const remove = (token: string, code: string) =>
+      deletion.POST(
+        new Request('https://ascent.example.invalid/api/account/delete', {
+          method: 'POST',
+          headers: {
+            cookie: auth.sessionCookie(token),
+            origin: 'https://ascent.example.invalid',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            scope: 'workspace',
+            confirmation: 'DELETE ' + first.user.email,
+            password: 'new synthetic restore password',
+            code,
+          }),
+        }),
+      );
+    assert.equal((await remove(second.token, codes.recoveryCodes[3])).status, 403);
+    assert.equal((await remove(restored.token, codes.recoveryCodes[2])).status, 401);
+    const results = await Promise.all([
+      remove(restored.token, codes.recoveryCodes[3]),
+      remove(restored.token, codes.recoveryCodes[4]),
+    ]);
+    assert.equal(results.filter(res => res.status === 200).length, 1);
+    assert.ok(results.every(res => [200, 401, 409].includes(res.status)));
+    await assert.rejects(auth.authenticate(request(restored.token)), /expired/);
+    assert.equal(await db.readDocument(first.user.tenantId, 'synthetic-drill-document'), null);
+    await db.transaction(first.user.tenantId, async tx => {
+      for (const table of [
+        'workspaces',
+        'documents',
+        'homeowner_rooms',
+        'room_events',
+        'room_grants',
+        'room_memberships',
+      ])
+        assert.equal(
+          (await tx.query('SELECT * FROM ' + table + ' WHERE tenant_id=$1', [first.user.tenantId])).length,
+          0,
+        );
+      assert.equal((await tx.query('SELECT id FROM auth_mail_outbox WHERE user_id=$1', [first.user.id])).length, 0);
+    });
+    assert.equal((await auth.authenticate(request(second.token), true)).id, second.user.id);
+    await db.getWorkspace(second.user.tenantId);
     console.log(
       JSON.stringify(
         {
           passed: true,
           checks: [
             'all migrations',
+            'concurrent account deletion after restore, MFA, encrypted files, shared room cleanup and surviving tenant',
             'restricted role and forced RLS',
             'production privileged MFA enforcement',
             'encrypted document restored with separate key',

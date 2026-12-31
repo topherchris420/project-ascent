@@ -15,10 +15,10 @@ Delivered. No estimate, dataset, fingerprint or published study changed. ([Desig
 
 Still open:
 
-- **Terms of use.** A plain-language draft is at `/terms` (December 30), linked from every footer, with credit and license links for each enabled public source. It was not written or reviewed by a lawyer, and it names no governing law. The owner should have it reviewed before relying on it.
+- **Terms of use.** A plain-language draft is at `/terms` (December 31), linked from every footer, with credit and license links for each enabled public source. It was not written or reviewed by a lawyer, and it names no governing law. The owner should have it reviewed before relying on it.
 - **Private vulnerability reports.** `SECURITY.md` points to GitHub's private form, which the owner must turn on in the repository's security settings.
 - **Hosting plan.** The [deployment notes](vercel-hobby.md) describe Vercel Hobby, which is for personal, non-commercial use. Check the plan and its limits before inviting many people.
-- **Account deletion.** No button deletes a whole account; `/privacy` says so.
+- **Account deletion.** [Self-service deletion](account-deletion.md) is off by default. Review migration 006, workspace holds, retention and restore reconciliation before enabling it.
 - **Shared home links** are answered by the server instead of a prebuilt file: about 0.3 to 0.5 seconds on a cold start in local tests, 0.02 after that.
 - **Comprehension** of the shorter page is unmeasured.
 
@@ -141,7 +141,7 @@ This is a prioritization of actual gaps in the delivered local application, not 
 
 6. **Validate historical reporting in production.** Reports now use frozen subject/comparable inputs and source export scoping; local tests cover survival after current records are removed. Validate snapshot completeness, escaped output, source export rights and accurate synthetic/live labeling on actual licensed records. Reproducibility checksums identify calculations; they are not cryptographic proof of an unmodified record. Retest reports after changing/deleting current source facts and after revocation, under both HTML and JSON formats.
 
-7. **Complete privacy operations.** Retention settings, expired-document purge, permission-filtered JSON/CSV portability and bounded import rollback are implemented. A complete subject-access/delete-account workflow, legal-hold policy and sensitive-data lifecycle remain. Define backups, audit retention, legal holds and jurisdictional obligations with the operator.
+7. **Complete privacy operations.** Retention settings, expired-document purge, permission-filtered JSON/CSV portability and bounded import rollback are implemented. Operator-assisted subject access and deletion, legal-hold policy and sensitive-data lifecycle remain. Define backups, audit retention, legal holds and jurisdictional obligations with the operator.
 
 ## Before paid or unattended production operation
 

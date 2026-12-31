@@ -45,7 +45,32 @@ function localDb() {
     const filename = resolve(process.env.SQLITE_PATH || '.data/ascent.sqlite');
     mkdirSync(dirname(filename), { recursive: true });
     sqlite = new DatabaseSync(filename);
-    sqlite.exec(localSchema);
+    // Upgrade existing development databases too. SQLite cannot ADD COLUMN IF NOT EXISTS.
+    try {
+      sqlite.exec(localSchema);
+      sqlite.exec('BEGIN IMMEDIATE');
+      for (const [table, column, definition] of [
+        ['tenants', 'deletion_hold', 'INTEGER NOT NULL DEFAULT 0 CHECK(deletion_hold IN (0,1))'],
+        ['auth_mail_outbox', 'user_id', 'TEXT REFERENCES users(id) ON DELETE CASCADE'],
+      ]) {
+        if (
+          !sqlite
+            .prepare(`PRAGMA table_info(${table})`)
+            .all()
+            .some(row => row.name === column)
+        )
+          sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+      }
+      sqlite.exec(`CREATE INDEX IF NOT EXISTS auth_mail_by_user ON auth_mail_outbox(user_id);
+        CREATE INDEX IF NOT EXISTS memberships_by_room ON room_memberships(tenant_id,room_id);
+        CREATE INDEX IF NOT EXISTS sessions_by_user ON sessions(user_id);
+        CREATE INDEX IF NOT EXISTS resets_by_user ON password_resets(user_id);
+        COMMIT;`);
+    } catch (error) {
+      sqlite.close();
+      sqlite = undefined;
+      throw error;
+    }
   }
   return sqlite;
 }

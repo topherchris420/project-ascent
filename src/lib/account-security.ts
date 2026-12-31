@@ -54,8 +54,8 @@ export async function securityStatus(actor: Actor) {
 export async function assertSessionAssurance(actor: Actor, hash: string) {
   const rows = await transaction(null, tx =>
     tx.query<Security & { mfa_at: string | null }>(
-      'SELECT account_security.*,session_assurance.mfa_at FROM account_security LEFT JOIN session_assurance ON session_assurance.hash=$2 WHERE user_id=$1',
-      [actor.id, hash],
+      'SELECT account_security.*,session_assurance.mfa_at FROM account_security LEFT JOIN session_assurance ON session_assurance.hash=$1 WHERE user_id=$2',
+      [hash, actor.id],
     ),
   );
   const row = rows[0];
@@ -98,9 +98,38 @@ async function verifyCurrentPassword(tx: DbTransaction, actor: Actor, password: 
   const rows = await tx.query<{ password_hash: string }>('SELECT password_hash FROM users WHERE id=$1 FOR UPDATE', [
     actor.id,
   ]);
-  if (!rows[0] || !(await verifyPassword(password, rows[0].password_hash)))
+  if (!rows[0]?.password_hash || !(await verifyPassword(password, rows[0].password_hash)))
     throw new HttpError(401, 'Current password is incorrect.');
 }
+// The caller holds the user lock until deletion commits. Recheck both the
+// live session and the factor here, even after the route authenticated it.
+export async function reauthenticateDeletion(
+  tx: DbTransaction,
+  actor: Actor,
+  sessionHash: string,
+  password: string,
+  code: string,
+) {
+  await verifyCurrentPassword(tx, actor, password);
+  const [row] = await tx.query<Security>('SELECT * FROM account_security WHERE user_id=$1 FOR UPDATE', [actor.id]);
+  if (row?.is_demo || actor.email.endsWith('@demo.invalid'))
+    throw new HttpError(403, 'Demo accounts cannot use this feature.');
+  const [session] = await tx.query<{ expires_at: string | Date }>(
+    'SELECT expires_at FROM sessions WHERE hash=$1 AND user_id=$2 FOR UPDATE',
+    [sessionHash, actor.id],
+  );
+  if (!session || !(new Date(session.expires_at).getTime() > Date.now()))
+    throw new HttpError(401, 'Sign in again before deleting your account.');
+  if (row?.enabled_at || mandatory(actor, row)) {
+    if (
+      !row?.enabled_at ||
+      !(await tx.query('SELECT hash FROM session_assurance WHERE hash=$1 FOR UPDATE', [sessionHash])).length
+    )
+      throw new HttpError(403, 'Complete authenticator setup and sign in again.');
+    await verifyFactor(tx, row, code);
+  }
+}
+
 export async function beginMfa(actor: Actor, password: string) {
   const secret = new Secret({ size: 20 }).base32;
   await transaction(null, async tx => {
@@ -164,11 +193,12 @@ export async function requestPasswordReset(email: string) {
     await tx.query('DELETE FROM password_resets WHERE expires_at<$1', [now]);
     await tx.query('DELETE FROM auth_mail_outbox WHERE expires_at<$1', [now]);
     // Identical database operations for existing and absent accounts; mail work stays after the response.
-    const users = await tx.query<{ password_hash: string | null }>('SELECT password_hash FROM users WHERE email=$1', [
-      email.toLowerCase().trim(),
-    ]);
+    const users = await tx.query<{ id: string; password_hash: string | null }>(
+      'SELECT id,password_hash FROM users WHERE email=$1 FOR UPDATE',
+      [email.toLowerCase().trim()],
+    );
     const credentialVersion = digest(users[0]?.password_hash || randomBytes(32).toString('hex'));
-    await tx.query('INSERT INTO auth_mail_outbox(id,payload,created_at,expires_at) VALUES($1,$2,$3,$4)', [
+    const mail = [
       randomUUID(),
       sealSecurity(
         JSON.stringify({
@@ -179,7 +209,16 @@ export async function requestPasswordReset(email: string) {
       ),
       now,
       new Date(Date.now() + 30 * 60000).toISOString(),
-    ]);
+    ];
+    // A code deploy may precede migration 006. Keep recovery working on 004/005.
+    if (process.env.ACCOUNT_DELETION_ENABLED === 'true') {
+      await tx.query('INSERT INTO auth_mail_outbox(id,payload,created_at,expires_at,user_id) VALUES($1,$2,$3,$4,$5)', [
+        ...mail,
+        users[0]?.id ?? null,
+      ]);
+    } else {
+      await tx.query('INSERT INTO auth_mail_outbox(id,payload,created_at,expires_at) VALUES($1,$2,$3,$4)', mail);
+    }
   });
   return { message: RESET_NOTICE };
 }

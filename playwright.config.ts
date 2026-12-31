@@ -29,6 +29,7 @@ export default defineConfig({
         ? undefined
         : {
             DATABASE_URL: '',
+            ACCOUNT_DELETION_ENABLED: 'true',
             SQLITE_PATH: `.data/e2e-${randomUUID()}.sqlite`,
             APP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
             APP_ORIGIN: 'http://localhost:3040',
