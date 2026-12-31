@@ -1147,7 +1147,11 @@ export default function WorkspaceApp({
                 .slice(0, 2)}
             </div>
             <div>
-              <strong>{user.name}</strong>
+              <strong>
+                <a href="/account/security" aria-label="Account security">
+                  {user.name}
+                </a>
+              </strong>
               <span>{user.role}</span>
             </div>
             <button

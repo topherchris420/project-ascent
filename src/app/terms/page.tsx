@@ -14,7 +14,7 @@ export const metadata = pageMetadata({
  * Plain-language terms for the hosted site. Drafted December 30, 2026 and not reviewed by a lawyer; the page says so.
  * tests/terms-page.test.ts checks the footer link, the advice and warranty statements and the source credits.
  */
-const TERMS_UPDATED = 'December 30, 2026';
+const TERMS_UPDATED = 'December 31, 2026';
 
 const WHAT_IT_IS: readonly [string, string][] = [
   [
@@ -47,7 +47,7 @@ const ACCOUNTS: readonly string[] = [
   'What you put in your workspace stays yours. You let Ascent store and process it only to run the features you use, as the privacy page describes.',
   'Upload only documents you have the right to share, and invite only people who should see them.',
   'An account that breaks these terms or puts other people at risk can be suspended or closed.',
-  'You can remove saved homes, watches and transaction rooms yourself. There is not yet a button that deletes a whole account.',
+  'You can remove saved homes, watches and transaction rooms yourself. Where enabled, Account security lets you permanently delete your account and the rooms you own. A sole owner with no teammates also deletes the workspace. Other people keep their workspaces, rooms and history. Membership, billing or retention holds can prevent deletion. See the privacy page for limits and copies that remain.',
 ];
 
 const NO_GUARANTEES: readonly string[] = [
@@ -116,8 +116,8 @@ export default function TermsPage() {
           <h2 id="terms-sources">Where the records come from</h2>
           <p>
             Ascent selects fields from these public records, filters them and joins them to addresses and property
-            details. It never asks a source for owner names. Each source keeps its own license, and the MIT license
-            that covers Ascent’s code does not cover them.
+            details. It never asks a source for owner names. Each source keeps its own license, and the MIT license that
+            covers Ascent’s code does not cover them.
           </p>
           <ul className="public-list plain">
             {CREDITED.map(source => (
@@ -147,15 +147,15 @@ export default function TermsPage() {
           <ul className="public-list plain">
             <li>
               Ascent’s code is open source under the{' '}
-              <a href="https://github.com/topherchris420/project-ascent/blob/master/LICENSE">MIT license</a>, which
-              has its own terms. These terms cover the site you are using.
+              <a href="https://github.com/topherchris420/project-ascent/blob/master/LICENSE">MIT license</a>, which has
+              its own terms. These terms cover the site you are using.
             </li>
             <li>
               When these terms change, the date at the top changes. Using Ascent after a change means you accept it.
             </li>
             <li>
-              For questions or problems, <a href={REPORT_PROBLEM_URL}>report a problem</a>. Reports are public, so
-              leave out private details. Security problems go through the{' '}
+              For questions or problems, <a href={REPORT_PROBLEM_URL}>report a problem</a>. Reports are public, so leave
+              out private details. Security problems go through the{' '}
               <a href="https://github.com/topherchris420/project-ascent/blob/master/SECURITY.md">security policy</a>.
             </li>
           </ul>

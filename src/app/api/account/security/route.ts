@@ -4,7 +4,15 @@ import { authenticate, sessionCookie } from '@/lib/auth';
 import { beginMfa, enableMfa, securityStatus } from '@/lib/account-security';
 export const runtime = 'nodejs';
 export async function GET(request: Request) {
-  return endpoint(async () => json(await securityStatus(await authenticate(request, true))));
+  return endpoint(async () => {
+    const actor = await authenticate(request, true);
+    const status = await securityStatus(actor);
+    const enabled = process.env.ACCOUNT_DELETION_ENABLED === 'true' && !actor.email.endsWith('@demo.invalid');
+    return json({
+      ...status,
+      deletion: enabled ? { email: actor.email, scope: actor.role === 'owner' ? 'workspace' : 'account' } : null,
+    });
+  });
 }
 export async function POST(request: Request) {
   return endpoint(async () => {

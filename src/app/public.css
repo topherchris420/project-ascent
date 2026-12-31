@@ -798,3 +798,24 @@ body:has(> .studio-page) {
     display: none !important;
   }
 }
+
+.studio-page .account-deletion {
+  margin: 32px 0;
+  border-top: 1px solid var(--ui-line-strong);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.studio-page .account-deletion form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+.studio-page .account-deletion p {
+  margin: 0;
+}
+.studio-page .account-deletion .delete-confirm {
+  background: var(--ui-bad);
+  color: white;
+  white-space: normal;
+}

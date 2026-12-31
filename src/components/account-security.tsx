@@ -1,4 +1,5 @@
 'use client';
+import { DeleteAccount, type DeletionScope } from './delete-account';
 import { useEffect, useState } from 'react';
 
 async function accountRequest(path: string, body?: Record<string, unknown>) {
@@ -13,7 +14,9 @@ async function accountRequest(path: string, body?: Record<string, unknown>) {
   return value;
 }
 export function AccountSecurity() {
-  const [status, setStatus] = useState<{ enabled: boolean; required: boolean } | null>(null);
+  const [status, setStatus] = useState<{ enabled: boolean; required: boolean; deletion: DeletionScope | null } | null>(
+    null,
+  );
   const [secret, setSecret] = useState('');
   const [codes, setCodes] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -31,6 +34,19 @@ export function AccountSecurity() {
       active = false;
     };
   }, []);
+  const [deleted, setDeleted] = useState(false);
+  if (deleted)
+    return (
+      <main className="auth-page">
+        <section className="auth-form">
+          <div className="auth-form-inner">
+            <h1>Account deleted</h1>
+            <p role="status">All sessions have ended. Saved homes and other browser data remain on this device.</p>
+            <a href="/">Return to Ascent</a>
+          </div>
+        </section>
+      </main>
+    );
   return (
     <main className="auth-page">
       <section className="auth-form">
@@ -150,6 +166,9 @@ export function AccountSecurity() {
                 )}
               </>
             )
+          )}
+          {status?.deletion && (!status.required || status.enabled) && !secret && !codes.length && !busy && (
+            <DeleteAccount account={status.deletion} mfa={status.enabled} onDeleted={() => setDeleted(true)} />
           )}
           <p>
             <a href="/">Return to Ascent</a> · <a href="/account/recovery">Password recovery</a>

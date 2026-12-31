@@ -239,7 +239,7 @@ For the public studios, **My Home** stores saved property decisions and addition
 - **Understand device risks:** Clearing browser data can erase local work. Anyone with access to a shared browser profile may access saved data. Export before deleting a home or switching devices.
 - **Know the separate boundary:** Optional account-backed transaction rooms use server-side identity, encryption, tenant isolation and deployment requirements. Their security depends on correct production configuration.
 
-[What Ascent stores](https://project-ascent-theta.vercel.app/privacy) · [Terms of use](https://project-ascent-theta.vercel.app/terms) · [Browser storage and calculations](docs/homeowner-workbench.md) · [Backup design](docs/homeowner-backups.md) · [Production account security](docs/account-security.md)
+[What Ascent stores](https://project-ascent-theta.vercel.app/privacy) · [Terms of use](https://project-ascent-theta.vercel.app/terms) · [Browser storage and calculations](docs/homeowner-workbench.md) · [Backup design](docs/homeowner-backups.md) · [Production account security](docs/account-security.md) · [Account deletion and retention](docs/account-deletion.md)
 
 ## Free is part of the design
 

@@ -11,7 +11,7 @@ import {
   type DbTransaction,
 } from './db';
 import { validateUpload } from './service';
-import type { Actor } from './types';
+import type { Actor, Workspace } from './types';
 import {
   collaboratorRoles,
   grantInputSchema,
@@ -78,7 +78,7 @@ function emptyRoomData(actorId: string, at: string): RoomData {
 
 let roomsVerified = false;
 /** PostgreSQL deployments must have migration 005 with forced RLS before any room is served. */
-async function assertRoomStorage(tx: DbTransaction) {
+export async function assertRoomStorage(tx: DbTransaction) {
   if (roomsVerified || !process.env.DATABASE_URL) return;
   const tables = await tx.query<{ relname: string; relrowsecurity: boolean; relforcerowsecurity: boolean }>(
     "SELECT relname,relrowsecurity,relforcerowsecurity FROM pg_class WHERE relnamespace=current_schema()::regnamespace AND relname IN ('homeowner_rooms','room_grants','room_events')",
@@ -231,11 +231,12 @@ async function withRoom<T>(actor: Actor, roomId: string, callback: (tx: DbTransa
       return callback(tx, { kind: 'owner', row: { ...row, version: kept.version }, data: kept.data });
     }
     const grants = memberships[0]
-      ? await tx.query<GrantRow>('SELECT * FROM room_grants WHERE id=$1 AND room_id=$2 AND tenant_id=$3', [
-          memberships[0].grant_id,
-          roomId,
-          tenantId,
-        ])
+      ? await tx.query<GrantRow>(
+          `SELECT g.* FROM room_grants g JOIN room_memberships m
+            ON m.grant_id=g.id AND m.room_id=g.room_id AND m.tenant_id=g.tenant_id AND m.user_id=g.user_id
+            WHERE g.id=$1 AND g.room_id=$2 AND g.tenant_id=$3 FOR UPDATE`,
+          [memberships[0].grant_id, roomId, tenantId],
+        )
       : [];
     if (!activeGrant(grants[0], actor)) throw new HttpError(404, 'Room not found.');
     const kept = await enforceRetention(tx, row, decode(row), actor.id);
@@ -529,6 +530,20 @@ export async function readRoomDocument(actor: Actor, roomId: string, documentId:
   });
 }
 
+// Membership is authoritative. Preserve another owner's grant and audit
+// history while treating removed or superseded memberships as revoked.
+async function roomGrants(tx: DbTransaction, room: RoomRow) {
+  return tx.query<GrantRow & { membership: string | null }>(
+    `SELECT g.*,m.user_id AS membership FROM room_grants g
+     LEFT JOIN room_memberships m ON m.room_id=g.room_id AND m.tenant_id=g.tenant_id
+       AND m.grant_id=g.id AND m.user_id=g.user_id
+     WHERE g.room_id=$1 AND g.tenant_id=$2 ORDER BY g.created_at`,
+    [room.id, room.tenant_id],
+  );
+}
+const inactive = (grant: GrantRow & { membership: string | null }) =>
+  grant.revoked_at || (grant.accepted_at && !grant.membership);
+
 export async function createGrant(actor: Actor, roomId: string, raw: unknown) {
   const input = grantInputSchema.parse(raw);
   const email = input.email.toLowerCase().trim();
@@ -536,11 +551,8 @@ export async function createGrant(actor: Actor, roomId: string, raw: unknown) {
   return withRoom(actor, roomId, async (tx, access) => {
     requireOwner(access);
     const now = Date.now();
-    const grants = await tx.query<GrantRow>('SELECT * FROM room_grants WHERE room_id=$1 AND tenant_id=$2', [
-      roomId,
-      access.row.tenant_id,
-    ]);
-    const active = grants.filter(grant => !grant.revoked_at && new Date(grant.access_expires_at).getTime() > now);
+    const grants = await roomGrants(tx, access.row);
+    const active = grants.filter(grant => !inactive(grant) && new Date(grant.access_expires_at).getTime() > now);
     if (active.length >= ROOM_LIMITS.activeGrants)
       throw new HttpError(
         403,
@@ -553,10 +565,13 @@ export async function createGrant(actor: Actor, roomId: string, raw: unknown) {
     }
     const id = randomUUID();
     const token = `room.${access.row.tenant_id}.${randomBytes(32).toString('base64url')}`;
+    // Bind a pending invitation to an existing identity without exposing
+    // whether the address is registered. A replacement cannot redeem it.
+    const [invitee] = await tx.query<{ id: string }>('SELECT id FROM users WHERE email=$1', [email]);
     const inviteExpiresAt = new Date(now + ROOM_LIMITS.inviteDays * 86_400_000).toISOString();
     const accessExpiresAt = new Date(now + input.accessDays * 86_400_000).toISOString();
     await tx.query(
-      'INSERT INTO room_grants(id,tenant_id,room_id,email,role,permissions,token_hash,invite_expires_at,access_expires_at,created_by,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      'INSERT INTO room_grants(id,tenant_id,room_id,email,role,permissions,token_hash,invite_expires_at,access_expires_at,created_by,created_at,user_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',
       [
         id,
         access.row.tenant_id,
@@ -569,6 +584,7 @@ export async function createGrant(actor: Actor, roomId: string, raw: unknown) {
         accessExpiresAt,
         actor.id,
         new Date(now).toISOString(),
+        invitee?.id ?? null,
       ],
     );
     await appendEvent(
@@ -601,24 +617,32 @@ export async function acceptGrant(actor: Actor, raw: unknown) {
     throw new HttpError(400, 'This invitation link is not valid.');
   return transaction(tenantId, async tx => {
     await assertRoomStorage(tx);
+    // Lock the room before its grant, just like revocation and deletion.
+    const room = await tx.query<RoomRow>(
+      'SELECT id,tenant_id,owner_id,address FROM homeowner_rooms WHERE tenant_id=$1 AND id=(SELECT room_id FROM room_grants WHERE token_hash=$2 AND tenant_id=$3) FOR UPDATE',
+      [tenantId, digest(token), tenantId],
+    );
     const rows = await tx.query<GrantRow>('SELECT * FROM room_grants WHERE token_hash=$1 AND tenant_id=$2 FOR UPDATE', [
       digest(token),
       tenantId,
     ]);
     const grant = rows[0];
     const now = Date.now();
-    if (!grant || grant.revoked_at || grant.accepted_at || new Date(grant.invite_expires_at).getTime() <= now)
+    if (
+      !grant ||
+      grant.room_id !== room[0]?.id ||
+      grant.revoked_at ||
+      grant.accepted_at ||
+      new Date(grant.invite_expires_at).getTime() <= now
+    )
       throw new HttpError(400, 'This invitation is invalid, expired, revoked or already used.');
     if (grant.email !== actor.email.toLowerCase())
       throw new HttpError(
         403,
         'This invitation was sent to a different email address. Sign in with that address to accept it.',
       );
-    const room = await tx.query<RoomRow>(
-      'SELECT id,tenant_id,owner_id,address FROM homeowner_rooms WHERE id=$1 AND tenant_id=$2',
-      [grant.room_id, tenantId],
-    );
-    if (!room[0]) throw new HttpError(400, 'This invitation is invalid, expired, revoked or already used.');
+    if (grant.user_id && grant.user_id !== actor.id)
+      throw new HttpError(400, 'This invitation belongs to a previous account. Ask for a new invitation.');
     if (room[0].owner_id === actor.id) throw new HttpError(400, 'You already own this room.');
     await tx.query('UPDATE room_grants SET user_id=$1,accepted_at=$2 WHERE id=$3 AND tenant_id=$4', [
       actor.id,
@@ -647,17 +671,14 @@ export async function acceptGrant(actor: Actor, raw: unknown) {
 export async function listGrants(actor: Actor, roomId: string) {
   return withRoom(actor, roomId, async (tx, access) => {
     requireOwner(access);
-    const rows = await tx.query<GrantRow>(
-      'SELECT * FROM room_grants WHERE room_id=$1 AND tenant_id=$2 ORDER BY created_at',
-      [roomId, access.row.tenant_id],
-    );
+    const rows = await roomGrants(tx, access.row);
     const now = Date.now();
     return rows.map(grant => ({
       id: grant.id,
       email: grant.email,
       role: grant.role,
       permissions: permissionsSchema.parse(JSON.parse(grant.permissions)),
-      status: grant.revoked_at
+      status: inactive(grant)
         ? 'revoked'
         : new Date(grant.access_expires_at).getTime() <= now
           ? 'expired'
@@ -756,11 +777,40 @@ export async function exportRoom(actor: Actor, roomId: string) {
 export async function deleteRoom(actor: Actor, roomId: string) {
   return withRoom(actor, roomId, async (tx, access) => {
     requireOwner(access);
-    for (const document of access.data.documents) await deleteDocumentIn(tx, access.row.tenant_id, document.id);
-    await tx.query('DELETE FROM room_memberships WHERE room_id=$1', [roomId]);
-    await tx.query('DELETE FROM room_events WHERE room_id=$1 AND tenant_id=$2', [roomId, access.row.tenant_id]);
-    await tx.query('DELETE FROM room_grants WHERE room_id=$1 AND tenant_id=$2', [roomId, access.row.tenant_id]);
-    await tx.query('DELETE FROM homeowner_rooms WHERE id=$1 AND tenant_id=$2', [roomId, access.row.tenant_id]);
+    await removeRoom(tx, access.row, access.data);
     return { deleted: true, documents: access.data.documents.length };
   });
+}
+
+async function removeRoom(tx: DbTransaction, row: RoomRow, data: RoomData) {
+  for (const document of data.documents) await deleteDocumentIn(tx, row.tenant_id, document.id);
+  await tx.query('DELETE FROM room_memberships WHERE room_id=$1 AND tenant_id=$2', [row.id, row.tenant_id]);
+  // Events and grants cascade from this room on both database engines.
+  const deleted = await tx.query(
+    'DELETE FROM homeowner_rooms WHERE id=$1 AND tenant_id=$2 AND owner_id=$3 RETURNING id',
+    [row.id, row.tenant_id, row.owner_id],
+  );
+  if (!deleted.length) throw new HttpError(409, 'Room changed. Review your rooms and try again.');
+}
+
+// Caller holds the workspace and departing user locks. Room files and
+// workspace files share a table. Never guess ownership from a tenant alone.
+export async function removeMemberRooms(tx: DbTransaction, actor: Actor, workspace: Workspace) {
+  const owned = await tx.query<RoomRow>(
+    'SELECT * FROM homeowner_rooms WHERE tenant_id=$1 AND owner_id=$2 ORDER BY id FOR UPDATE',
+    [actor.tenantId, actor.id],
+  );
+  if (!owned.length) return;
+  const rooms = owned.map(row => ({ row, data: decode(row) }));
+  const files = new Set(rooms.flatMap(room => room.data.documents.map(file => file.id)));
+  if (files.size) {
+    const others = await tx.query<RoomRow>(
+      'SELECT * FROM homeowner_rooms WHERE tenant_id=$1 AND owner_id<>$2 ORDER BY id FOR UPDATE',
+      [actor.tenantId, actor.id],
+    );
+    const overlaps = (file: { id: string }) => files.has(file.id);
+    if (workspace.documents.some(overlaps) || others.some(row => decode(row).documents.some(overlaps)))
+      throw new HttpError(409, 'A document has conflicting ownership. Contact the operator.');
+  }
+  for (const room of rooms) await removeRoom(tx, room.row, room.data);
 }
