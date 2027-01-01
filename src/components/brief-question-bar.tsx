@@ -56,7 +56,7 @@ export function BriefQuestionBar({ questions }: { questions: readonly Question[]
   useEffect(() => {
     const row = rowRef.current;
     const current = row?.querySelector<HTMLElement>(`[data-index="${active}"]`);
-    if (!row || !current || row.scrollWidth <= row.clientWidth) return;
+    if (!row || !current || row.scrollWidth <= row.clientWidth || row.contains(document.activeElement)) return;
     row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2;
   }, [active, visible]);
 
@@ -75,6 +75,7 @@ export function BriefQuestionBar({ questions }: { questions: readonly Question[]
                 className="brief-bar-link"
                 href={`#${id}`}
                 data-index={index}
+                onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })}
                 aria-current={index === active ? 'location' : undefined}
                 title={title}
               >
