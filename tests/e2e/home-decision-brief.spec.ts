@@ -180,3 +180,40 @@ for (const [name, path, verdict, expected] of [
     if (name !== 'DC') await expect(panel).toContainText('did not pass');
     await accessible(page);
   });
+
+test('brief navigation reveals focused links and restores the current question', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/demo');
+  await expect(page.getByTestId('studio-estimate')).toHaveText('$963,010');
+  await expect(page.getByTestId('studio-estimate')).toBeVisible();
+  const bar = page.getByRole('navigation', { name: 'Brief progress' });
+  await page.evaluate(() => {
+    const el = document.getElementById('brief-next')!;
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 40);
+  });
+  await expect(bar).toBeVisible();
+  await expect(bar.locator('[aria-current="location"]')).toHaveText('Before deciding');
+  const first = bar.getByRole('link', { name: 'Value', exact: true });
+  const current = bar.getByRole('link', { name: 'Before deciding', exact: true });
+  const inset = (el: Element) => {
+    const link = el.getBoundingClientRect();
+    const row = el.closest('ol')!.getBoundingClientRect();
+    return link.left >= row.left + 3 && link.right <= row.right - 3 && link.top >= row.top + 3 && link.bottom <= row.bottom - 3;
+  };
+  const y = await page.evaluate(() => window.scrollY);
+  await first.focus();
+  await expect(first).toBeFocused();
+  await expect.poll(() => first.evaluate(inset)).toBe(true);
+  expect(await current.evaluate(inset)).toBe(false);
+  await first.evaluate(el => (el as HTMLElement).blur());
+  await expect.poll(() => current.evaluate(inset)).toBe(true);
+  await first.focus();
+  await expect.poll(() => first.evaluate(inset)).toBe(true);
+  for (const name of ['Sales', 'Reliability', 'Missing facts', 'Choices', 'What moves it', 'Before deciding']) {
+    await page.keyboard.press('Tab');
+    const link = bar.getByRole('link', { name, exact: true });
+    await expect(link).toBeFocused();
+    await expect.poll(() => link.evaluate(inset)).toBe(true);
+  }
+  expect(Math.abs(await page.evaluate(() => window.scrollY) - y)).toBeLessThanOrEqual(1);
+});

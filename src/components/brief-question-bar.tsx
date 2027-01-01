@@ -56,7 +56,7 @@ export function BriefQuestionBar({ questions }: { questions: readonly Question[]
   useEffect(() => {
     const row = rowRef.current;
     const current = row?.querySelector<HTMLElement>(`[data-index="${active}"]`);
-    if (!row || !current || row.scrollWidth <= row.clientWidth) return;
+    if (!row || !current || row.scrollWidth <= row.clientWidth || row.contains(document.activeElement)) return;
     row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2;
   }, [active, visible]);
 
@@ -68,13 +68,14 @@ export function BriefQuestionBar({ questions }: { questions: readonly Question[]
           {active + 1}
           <span>/{questions.length}</span>
         </span>
-        <ol ref={rowRef}>
+        <ol ref={rowRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) { const row = event.currentTarget; const current = row.querySelector<HTMLElement>(`[data-index="${active}"]`); if (current && row.scrollWidth > row.clientWidth) row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2; } }}>
           {questions.map(([id, title, short], index) => (
             <li key={id}>
               <a
                 className="brief-bar-link"
                 href={`#${id}`}
                 data-index={index}
+                onFocus={(event) => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })}
                 aria-current={index === active ? 'location' : undefined}
                 title={title}
               >
