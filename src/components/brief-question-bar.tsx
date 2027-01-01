@@ -68,7 +68,7 @@ export function BriefQuestionBar({ questions }: { questions: readonly Question[]
           {active + 1}
           <span>/{questions.length}</span>
         </span>
-        <ol ref={rowRef}>
+        <ol ref={rowRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) { const row = event.currentTarget; const current = row.querySelector<HTMLElement>(`[data-index="${active}"]`); if (current && row.scrollWidth > row.clientWidth) row.scrollLeft = current.offsetLeft - (row.clientWidth - current.offsetWidth) / 2; } }}>
           {questions.map(([id, title, short], index) => (
             <li key={id}>
               <a
