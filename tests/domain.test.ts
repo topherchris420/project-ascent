@@ -202,6 +202,12 @@ const proposalInput = {
   evidenceUrl: 'https://www.hud.gov/stat/fheo/rights-obligations',
   exceptions: ['Human review may require additional verified sales.'],
 };
+// Keep current-review fixtures valid without changing production expiry checks.
+const reviewFixtureNow = Date.now();
+const reviewFixtureDayMs = 24 * 60 * 60 * 1000;
+const reviewFixtureVerifiedAt = new Date(reviewFixtureNow - 60 * reviewFixtureDayMs).toISOString();
+const reviewFixtureRetrievedAt = new Date(reviewFixtureNow - 45 * reviewFixtureDayMs).toISOString();
+const reviewFixtureExpiresAt = new Date(reviewFixtureNow + 60 * reviewFixtureDayMs).toISOString();
 function reviewInput(tenantId: string, proposalId: string) {
   return {
     tenantId,
@@ -213,19 +219,19 @@ function reviewInput(tenantId: string, proposalId: string) {
     credentialEvidence: {
       url: 'https://official.example/test-license',
       reference: 'Synthetic credential fixture, no real expert claimed.',
-      verifiedAt: '2026-10-01T00:00:00.000Z',
-      expiresAt: '2027-01-01T00:00:00.000Z',
+      verifiedAt: reviewFixtureVerifiedAt,
+      expiresAt: reviewFixtureExpiresAt,
     },
     evidence: [
       {
         id: 'test-independent-evidence',
         label: 'Synthetic review evidence, not actual expert validation',
         url: 'https://official.example/practice-reference',
-        retrievedAt: '2026-10-15T00:00:00.000Z',
+        retrievedAt: reviewFixtureRetrievedAt,
         kind: 'expert',
       },
     ],
-    reviewExpiresAt: '2027-01-01T00:00:00.000Z',
+    reviewExpiresAt: reviewFixtureExpiresAt,
     reason: 'Synthetic governance test only; does not claim a real expert reviewed a rule.',
   };
 }
@@ -245,8 +251,8 @@ test('proposal persistence cannot forge approval and current qualification is in
     ensurePlatform(workspace).verification = {
       status: 'verified',
       reviewedBy: 'Synthetic verifier',
-      reviewedAt: '2026-10-01T00:00:00.000Z',
-      expiresAt: '2027-01-01T00:00:00.000Z',
+      reviewedAt: reviewFixtureVerifiedAt,
+      expiresAt: reviewFixtureExpiresAt,
       evidence: [{ url: 'https://official.example/test-license' }],
     };
     return null;
