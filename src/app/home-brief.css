@@ -156,13 +156,7 @@
   padding: 0;
   list-style: none;
   overflow-x: auto;
-  scrollbar-width: none;
   scroll-behavior: smooth;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent);
-}
-.brief-bar ol::-webkit-scrollbar {
-  display: none;
 }
 .brief-bar-link {
   display: inline-flex;
